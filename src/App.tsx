@@ -18,6 +18,7 @@ import { StatsHub } from './components/StatsHub';
 import { TableView } from './components/TableView';
 import { useLandscapeFullscreen } from './lib/fullscreen';
 import { isSoundMuted, playSoftTap, setSoundMuted } from './lib/sounds';
+import { useScreenWakeLock } from './lib/wakeLock';
 import { DEFAULT_RULES } from './lib/spadesEngine';
 import {
   createRoom,
@@ -243,6 +244,7 @@ export function App() {
   );
 
   const { isFullscreen, fullscreenSupported, toggleFullscreen } = useLandscapeFullscreen();
+  useScreenWakeLock(Boolean(activeRoom));
 
   const toggleMute = () => {
     const next = !muted;

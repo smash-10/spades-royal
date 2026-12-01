@@ -383,17 +383,43 @@ export function TableView({
     }
   }, [room.status, room.current_round]);
 
-  // Virtual Mode: Host-driven Bot AI & Trick Sweep Automation
-  useEffect(() => {
-    if (!isVirtual || !vs || !isHost) return;
+  const [wakeTick, setWakeTick] = useState(0);
 
+  // Immediately recover UI responsiveness and re-arm virtual timers after phone lock/unlock
+  useEffect(() => {
+    const onWake = () => {
+      if (document.visibilityState === 'visible') {
+        setBusy(false);
+        setWakeTick((n) => n + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    window.addEventListener('pageshow', onWake);
+    return () => {
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', onWake);
+      window.removeEventListener('pageshow', onWake);
+    };
+  }, []);
+
+  // Virtual Mode: Bot AI & Trick Sweep Automation (resilient to lock screens!)
+  useEffect(() => {
+    if (!isVirtual || !vs) return;
+
+    // 1. Trick sweep: Host sweeps at 1.35s; any other seated player backs up at 3.2s if host phone sleeps!
     if (room.status === 'playing' && vs.trickComplete) {
+      if (!isHost && mySeatIndex === null) return;
+      const delay = isHost ? 1350 : 3200;
       const timer = window.setTimeout(() => {
         collectCompletedTrick(room.code).catch(() => {});
-      }, 1350);
+      }, delay);
       return () => window.clearTimeout(timer);
     }
 
+    if (!isHost) return;
+
+    // 2. Bot bidding turn
     if (room.status === 'bidding' && activeBidderSeat !== null) {
       const seat = room.seats[activeBidderSeat];
       if (seat?.isBot) {
@@ -412,6 +438,7 @@ export function TableView({
       }
     }
 
+    // 3. Bot card play turn
     if (room.status === 'playing' && !vs.trickComplete) {
       const seat = room.seats[vs.turnSeat];
       if (seat?.isBot) {
@@ -431,16 +458,22 @@ export function TableView({
         }
       }
     }
-  }, [isVirtual, isHost, room, vs, activeBidderSeat]);
+  }, [isVirtual, isHost, mySeatIndex, room, vs, activeBidderSeat, wakeTick]);
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setError(null);
     setBusy(true);
+    let settled = false;
+    const safetyTimer = window.setTimeout(() => {
+      if (!settled) setBusy(false);
+    }, 10000);
     try {
       await fn();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed.');
     } finally {
+      settled = true;
+      window.clearTimeout(safetyTimer);
       setBusy(false);
     }
   };

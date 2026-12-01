@@ -979,7 +979,7 @@ export async function createRematch(
 }
 
 // ==========================================
-// Realtime Subscriptions
+// Realtime Subscriptions (Mobile Lock-Screen Resilient)
 // ==========================================
 
 export function subscribeToRoom(
@@ -989,26 +989,98 @@ export function subscribeToRoom(
   const normalized = roomCode.trim().toUpperCase();
 
   if (isSupabaseConfigured && supabase) {
-    const channel = supabase
-      .channel(`room:${normalized}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'rooms',
-          filter: `code=eq.${normalized}`,
-        },
-        (payload) => {
-          if (payload.new && typeof payload.new === 'object') {
-            onRoomUpdate(hydrateRoom(payload.new as Room & { team_names?: RawDbTeamNames }));
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let reconnectTimer: number | null = null;
+    let lastSeenUpdatedAt = '';
+
+    const emitIfFresh = (room: Room | null) => {
+      if (!active || !room) return;
+      if (room.updated_at !== lastSeenUpdatedAt) {
+        lastSeenUpdatedAt = room.updated_at;
+        onRoomUpdate(room);
+      }
+    };
+
+    const syncNow = () => {
+      if (!active) return;
+      getRoomByCode(normalized)
+        .then(emitIfFresh)
+        .catch(() => {});
+    };
+
+    const connectChannel = () => {
+      if (!active || !supabase) return;
+      if (channel) {
+        supabase.removeChannel(channel);
+        channel = null;
+      }
+
+      channel = supabase
+        .channel(`room:${normalized}:${Date.now()}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'rooms',
+            filter: `code=eq.${normalized}`,
+          },
+          (payload) => {
+            if (payload.new && typeof payload.new === 'object') {
+              emitIfFresh(hydrateRoom(payload.new as Room & { team_names?: RawDbTeamNames }));
+            }
           }
-        }
-      )
-      .subscribe();
+        )
+        .subscribe((status) => {
+          if (!active) return;
+          if (status === 'SUBSCRIBED') {
+            syncNow();
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            if (reconnectTimer) window.clearTimeout(reconnectTimer);
+            reconnectTimer = window.setTimeout(() => {
+              if (active && document.visibilityState === 'visible') {
+                connectChannel();
+              }
+            }, 1500);
+          }
+        });
+    };
+
+    const handleWake = () => {
+      if (!active) return;
+      if (document.visibilityState === 'visible') {
+        syncNow();
+        connectChannel();
+      }
+    };
+
+    connectChannel();
+
+    // Reconnect & resync immediately whenever phone unlocks, returns from app switch, or regains signal
+    document.addEventListener('visibilitychange', handleWake);
+    window.addEventListener('focus', handleWake);
+    window.addEventListener('pageshow', handleWake);
+    window.addEventListener('online', handleWake);
+
+    // Lightweight 4s safety heartbeat while visible so silent mobile socket drops never freeze the table
+    const heartbeat = window.setInterval(() => {
+      if (active && document.visibilityState === 'visible') {
+        syncNow();
+      }
+    }, 4000);
 
     return () => {
-      supabase?.removeChannel(channel);
+      active = false;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      window.clearInterval(heartbeat);
+      document.removeEventListener('visibilitychange', handleWake);
+      window.removeEventListener('focus', handleWake);
+      window.removeEventListener('pageshow', handleWake);
+      window.removeEventListener('online', handleWake);
+      if (channel) {
+        supabase?.removeChannel(channel);
+      }
     };
   }
 
@@ -1026,15 +1098,42 @@ export function subscribeToRoom(
 
 export function subscribeToGlobal(onChange: () => void): () => void {
   if (isSupabaseConfigured && supabase) {
-    const channel = supabase
-      .channel('spades-global')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, onChange)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, onChange)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, onChange)
-      .subscribe();
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    const connect = () => {
+      if (!active || !supabase) return;
+      if (channel) {
+        supabase.removeChannel(channel);
+        channel = null;
+      }
+      channel = supabase
+        .channel(`spades-global:${Date.now()}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, onChange)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, onChange)
+        .subscribe();
+    };
+
+    const handleWake = () => {
+      if (!active) return;
+      if (document.visibilityState === 'visible') {
+        onChange();
+        connect();
+      }
+    };
+
+    connect();
+    document.addEventListener('visibilitychange', handleWake);
+    window.addEventListener('online', handleWake);
 
     return () => {
-      supabase?.removeChannel(channel);
+      active = false;
+      document.removeEventListener('visibilitychange', handleWake);
+      window.removeEventListener('online', handleWake);
+      if (channel) {
+        supabase?.removeChannel(channel);
+      }
     };
   }
 
