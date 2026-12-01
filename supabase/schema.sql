@@ -60,6 +60,12 @@ drop policy if exists "Allow public read/write rooms" on public.rooms;
 create policy "Allow public read/write rooms"
   on public.rooms for all using (true) with check (true);
 
+-- Grant table access to Supabase API roles (required on newer Supabase projects)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.profiles to anon, authenticated;
+grant select, insert, update, delete on table public.sessions to anon, authenticated;
+grant select, insert, update, delete on table public.rooms to anon, authenticated;
+
 -- Enable live Postgres Realtime broadcasts for tables
 alter publication supabase_realtime add table public.rooms;
 alter publication supabase_realtime add table public.sessions;
