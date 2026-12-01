@@ -3630,20 +3630,22 @@ button:disabled {
 
 /* Giant, High-Contrast Top-Left Rank & Suit Column */
 .sp-hand-fan .vcard-hand .vcard-corner.top {
-  top: 5px;
-  left: 6px;
+  top: 4px;
+  left: 5px;
   gap: 0;
-  line-height: 0.94;
+  line-height: 0.9;
+  align-items: center;
 }
 
 .sp-hand-fan .vcard-hand .vcard-corner.top strong {
-  font-size: clamp(1.22rem, 2.3vw, 1.6rem);
+  font-size: clamp(1.75rem, 3.3vw, 2.25rem);
   font-weight: 900;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.07em;
 }
 
 .sp-hand-fan .vcard-hand .vcard-corner.top span {
-  font-size: clamp(1.08rem, 2vw, 1.38rem);
+  font-size: clamp(1.55rem, 2.9vw, 2rem);
+  line-height: 0.9;
   margin-top: 1px;
 }
 
@@ -3652,32 +3654,32 @@ button:disabled {
 }
 
 .sp-hand-fan .vcard-hand .vcard-center {
-  font-size: clamp(2.15rem, 3.8vw, 3.1rem);
-  transform: translate(4px, 12px);
+  font-size: clamp(2.6rem, 4.4vw, 3.6rem);
+  transform: translate(10px, 16px);
 }
 
 .sp-hand-fan .vcard-hand .vcard-center.ace-spade {
-  font-size: clamp(2.55rem, 4.4vw, 3.6rem);
+  font-size: clamp(3rem, 5vw, 4.1rem);
 }
 
 .sp-hand-fan .vcard-hand .vcard-court-emblem {
-  padding: 3px 6px;
+  padding: 4px 6px;
   border-width: 1.5px;
 }
 
 .sp-hand-fan .vcard-hand .vcard-court-crown {
-  font-size: 1.15rem;
+  font-size: 1.35rem;
   line-height: 1;
 }
 
 .sp-hand-fan .vcard-hand .vcard-court-suit {
-  font-size: 1.25rem;
+  font-size: 1.55rem;
 }
 
 /* Oversized Center Played Cards */
 .sp-played-card .vcard-table {
-  width: clamp(78px, 10.5vw, 106px);
-  height: clamp(110px, 26vh, 146px);
+  width: clamp(82px, 11vw, 112px);
+  height: clamp(114px, 27vh, 152px);
   border-radius: 12px;
   background: #ffffff;
   border: 1.5px solid #2c2c2c;
@@ -3685,21 +3687,22 @@ button:disabled {
 }
 
 .sp-played-card .vcard-table .vcard-corner.top {
-  top: 6px;
-  left: 7px;
+  top: 5px;
+  left: 6px;
+  line-height: 0.92;
 }
 
 .sp-played-card .vcard-table .vcard-corner.top strong {
-  font-size: clamp(1.18rem, 2vw, 1.5rem);
+  font-size: clamp(1.5rem, 2.6vw, 1.95rem);
   font-weight: 900;
 }
 
 .sp-played-card .vcard-table .vcard-corner.top span {
-  font-size: clamp(1.05rem, 1.8vw, 1.3rem);
+  font-size: clamp(1.35rem, 2.3vw, 1.7rem);
 }
 
 .sp-played-card .vcard-table .vcard-center {
-  font-size: clamp(2.2rem, 3.8vw, 3.2rem);
+  font-size: clamp(2.6rem, 4.3vw, 3.6rem);
 }
 
 /* ==========================================
@@ -3712,7 +3715,7 @@ button:disabled {
   }
 
   .sp-top-bar {
-    height: 44px;
+    height: 42px;
     padding: 4px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
   }
 
@@ -3742,12 +3745,12 @@ button:disabled {
   }
 
   .sp-player .avatar-badge-outer {
-    width: 40px !important;
-    height: 40px !important;
+    width: 38px !important;
+    height: 38px !important;
   }
 
   .sp-player .avatar-badge-inner {
-    font-size: 1.15rem !important;
+    font-size: 1.1rem !important;
   }
 
   .sp-player-top .sp-player-name {
@@ -3756,12 +3759,12 @@ button:disabled {
 
   .sp-player-left {
     left: 10px;
-    top: 30%;
+    top: 28%;
   }
 
   .sp-player-right {
     right: 10px;
-    top: 30%;
+    top: 28%;
   }
 
   .sp-goal-plaque {
@@ -3772,57 +3775,74 @@ button:disabled {
   }
 
   .sp-center-stage {
-    top: 35%;
+    top: 31%;
     gap: 4px;
   }
 
   .sp-played-cluster {
-    width: 246px;
-    height: 112px;
+    width: 248px;
+    height: 108px;
   }
 
   .sp-played-card .vcard-table {
-    width: clamp(68px, 9.2vw, 84px);
-    height: clamp(94px, 27vh, 118px);
+    width: clamp(72px, 9.6vw, 88px);
+    height: clamp(98px, 28vh, 122px);
     border-radius: 10px;
+  }
+
+  .sp-played-card .vcard-table .vcard-corner.top strong {
+    font-size: 1.48rem;
+  }
+
+  .sp-played-card .vcard-table .vcard-corner.top span {
+    font-size: 1.3rem;
   }
 
   .sp-played-card.sp-slot-left {
-    left: 14px;
-    top: 12px;
+    left: 12px;
+    top: 8px;
   }
 
   .sp-played-card.sp-slot-right {
-    right: 14px;
-    top: 12px;
+    right: 12px;
+    top: 8px;
   }
 
   .sp-hand-area {
-    padding: 0 max(8px, env(safe-area-inset-right)) 2px max(8px, env(safe-area-inset-left));
+    padding: 0 max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
   }
 
-  /* GIANT readable cards spanning full sideways phone width with zero edge clipping */
+  /* EXTRA-LARGE readable cards spanning full sideways phone width with zero clipping */
   .sp-hand-fan .vcard-hand {
-    width: clamp(68px, 10.2vw, 94px);
-    height: clamp(106px, 34vh, 138px);
-    border-radius: 10px;
+    width: clamp(74px, 10.6vw, 102px);
+    height: clamp(120px, 39vh, 154px);
+    border-radius: 11px;
   }
 
   .sp-hand-fan .vcard-hand + .vcard-hand {
-    margin-left: clamp(-30px, -3.2vw, -18px);
+    margin-left: clamp(-32px, -3.5vw, -20px);
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top {
+    top: 4px;
+    left: 4px;
   }
 
   .sp-hand-fan .vcard-hand .vcard-corner.top strong {
-    font-size: clamp(1.25rem, 2.5vw, 1.52rem);
+    font-size: clamp(1.7rem, 3.4vw, 2.15rem);
   }
 
   .sp-hand-fan .vcard-hand .vcard-corner.top span {
-    font-size: clamp(1.1rem, 2.2vw, 1.35rem);
+    font-size: clamp(1.5rem, 3vw, 1.9rem);
   }
 
   .sp-hand-fan .vcard-hand .vcard-center {
-    font-size: clamp(2.1rem, 3.6vw, 2.7rem);
-    transform: translate(6px, 10px);
+    font-size: clamp(2.5rem, 4.2vw, 3.3rem);
+    transform: translate(11px, 17px);
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-center.ace-spade {
+    font-size: clamp(2.85rem, 4.8vw, 3.7rem);
   }
 
   .sp-hand-fan .vcard-hand.selected {
@@ -3868,31 +3888,39 @@ button:disabled {
 
   .sp-player-left {
     left: 6px;
-    top: 30%;
+    top: 28%;
   }
 
   .sp-player-right {
     right: 6px;
-    top: 30%;
+    top: 28%;
   }
 
   .sp-center-stage {
-    top: 36%;
+    top: 33%;
   }
 
   .sp-played-cluster {
-    width: 210px;
-    height: 126px;
+    width: 220px;
+    height: 128px;
   }
 
   .sp-played-card .vcard-table {
-    width: 68px;
-    height: 98px;
+    width: 74px;
+    height: 104px;
+  }
+
+  .sp-played-card .vcard-table .vcard-corner.top strong {
+    font-size: 1.5rem;
+  }
+
+  .sp-played-card .vcard-table .vcard-corner.top span {
+    font-size: 1.32rem;
   }
 
   .sp-hand-area {
     bottom: 34px;
-    padding: 0 6px;
+    padding: 0 4px;
   }
 
   .sp-hand-fan {
@@ -3901,27 +3929,32 @@ button:disabled {
   }
 
   .sp-hand-fan .vcard-hand {
-    width: 62px;
-    height: 92px;
-    border-radius: 9px;
+    width: 72px;
+    height: 106px;
+    border-radius: 10px;
     transform: none;
   }
 
   .sp-hand-fan .vcard-hand + .vcard-hand {
-    margin-left: -14px;
+    margin-left: -18px;
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top {
+    top: 4px;
+    left: 4px;
   }
 
   .sp-hand-fan .vcard-hand .vcard-corner.top strong {
-    font-size: 1.18rem;
+    font-size: 1.65rem;
   }
 
   .sp-hand-fan .vcard-hand .vcard-corner.top span {
-    font-size: 1.05rem;
+    font-size: 1.45rem;
   }
 
   .sp-hand-fan .vcard-hand .vcard-center {
-    font-size: 1.95rem;
-    transform: translate(3px, 10px);
+    font-size: 2.4rem;
+    transform: translate(9px, 15px);
   }
 
   .sp-hand-fan .vcard-hand.selected {
