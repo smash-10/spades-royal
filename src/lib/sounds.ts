@@ -5,7 +5,9 @@ let audioCtx: AudioContext | null = null;
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (isSoundMuted()) return null;
-  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) return null;
   if (!audioCtx) {
     audioCtx = new Ctx();
@@ -47,7 +49,7 @@ function tone(
   osc.type = type;
   osc.frequency.setValueAtTime(freq, now);
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.014);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   osc.connect(gain);
   gain.connect(ctx.destination);
@@ -57,6 +59,22 @@ function tone(
 
 export function playSoftTap(): void {
   tone(520, 0.06, 'triangle', 0.05);
+}
+
+export function playCardSnap(): void {
+  tone(320, 0.055, 'triangle', 0.075, 0);
+  tone(860, 0.04, 'sine', 0.04, 0.012);
+}
+
+export function playTrickSweep(): void {
+  tone(420, 0.09, 'sine', 0.055, 0);
+  tone(630, 0.13, 'triangle', 0.06, 0.055);
+}
+
+export function playSpadesBroken(): void {
+  tone(392, 0.12, 'triangle', 0.07, 0);
+  tone(587.33, 0.16, 'triangle', 0.075, 0.07);
+  tone(783.99, 0.24, 'sine', 0.07, 0.14);
 }
 
 export function playChipSound(): void {

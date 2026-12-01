@@ -2198,3 +2198,331 @@ button:disabled {
   transform: scale(1.16);
   box-shadow: 0 0 10px rgba(245, 218, 136, 0.5);
 }
+
+/* ==========================================
+   VIRTUAL DECK MODE — SPADES PLUS CARDS & ARENA
+   ========================================== */
+
+.virtual-trick-arena {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.virtual-trick-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(7, 15, 11, 0.78);
+  border: 1px solid var(--border-gold);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ivory);
+  backdrop-filter: blur(6px);
+}
+
+.spades-status-dot {
+  color: var(--text-muted);
+}
+
+.spades-status-dot.broken {
+  color: var(--gold-light);
+}
+
+/* Spatial 4-Card Trick Cross in Center of Felt */
+.virtual-trick-cross {
+  position: relative;
+  width: 210px;
+  height: 186px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vtrick-slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease;
+}
+
+.vtrick-slot.empty {
+  width: 54px;
+  height: 76px;
+  border-radius: 8px;
+  border: 1px dashed rgba(244, 214, 132, 0.14);
+}
+
+.vtrick-slot.slot-top {
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  z-index: 2;
+}
+
+.vtrick-slot.slot-left {
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%) rotate(-7deg);
+  z-index: 3;
+}
+
+.vtrick-slot.slot-right {
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%) rotate(7deg);
+  z-index: 4;
+}
+
+.vtrick-slot.slot-bottom {
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%) rotate(2deg);
+  z-index: 5;
+}
+
+@media (max-width: 520px) {
+  .virtual-trick-cross {
+    width: 176px;
+    height: 162px;
+  }
+  .vtrick-slot.slot-left { left: 2px; }
+  .vtrick-slot.slot-right { right: 2px; }
+}
+
+.virtual-trick-footer {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trick-turn-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(7, 14, 10, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ivory-muted);
+}
+
+.trick-winner-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold-main));
+  color: #1f1303;
+  font-size: 0.78rem;
+  font-weight: 800;
+  box-shadow: 0 5px 16px rgba(216, 172, 67, 0.45);
+  animation: chipPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Interactive Player Hand Dock */
+.virtual-hand-dock {
+  background: var(--surface-panel);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 22px;
+  padding: 14px 12px 16px;
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 244, 200, 0.18);
+}
+
+.virtual-hand-fan {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 10px 4px 4px;
+}
+
+/* Full-Face Luxury Playing Card */
+.vcard {
+  position: relative;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #ffffff 0%, #faf4e7 66%, #e7dcc4 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.46),
+    0 2px 0 #9f9279,
+    inset 0 1px 0 #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  flex-shrink: 0;
+  transition: transform 0.17s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.17s ease, opacity 0.17s ease, filter 0.17s ease;
+}
+
+.vcard-hand {
+  width: 58px;
+  height: 84px;
+}
+
+.vcard-table {
+  width: 60px;
+  height: 86px;
+}
+
+.vcard-mini {
+  width: 44px;
+  height: 64px;
+}
+
+@media (max-width: 480px) {
+  .vcard-hand {
+    width: 48px;
+    height: 70px;
+    border-radius: 8px;
+  }
+  .vcard-table {
+    width: 52px;
+    height: 74px;
+    border-radius: 8px;
+  }
+}
+
+.vcard.red {
+  color: #bd1f2e;
+}
+
+.vcard.black {
+  color: #161513;
+}
+
+.vcard.ace-spade-card {
+  border-color: var(--gold-main);
+  background: linear-gradient(160deg, #fffdf6 0%, #f9efd6 72%, #e6d3a5 100%);
+}
+
+.vcard-hand.legal:hover:not(:disabled) {
+  transform: translateY(-7px);
+  box-shadow: 0 12px 22px rgba(0, 0, 0, 0.52), 0 2px 0 #9f9279;
+}
+
+.vcard-hand.illegal {
+  opacity: 0.4;
+  filter: saturate(0.45) brightness(0.84);
+  transform: translateY(3px);
+}
+
+.vcard-hand.selected {
+  transform: translateY(-14px) scale(1.05) !important;
+  border-color: var(--gold-light);
+  box-shadow:
+    0 0 0 3px var(--gold-bright),
+    0 16px 28px rgba(216, 172, 67, 0.55);
+  z-index: 6;
+}
+
+.vcard.winner {
+  border-color: var(--gold-light);
+  box-shadow:
+    0 0 0 3px var(--gold-light),
+    0 0 26px rgba(245, 218, 136, 0.8),
+    0 10px 22px rgba(0, 0, 0, 0.55);
+  transform: scale(1.07);
+}
+
+.vcard-corner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.95;
+  font-size: 0.78rem;
+}
+
+.vcard-corner strong {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.vcard-corner span {
+  font-size: 0.72rem;
+}
+
+.vcard-corner.top {
+  top: 4px;
+  left: 5px;
+}
+
+.vcard-corner.bottom {
+  bottom: 4px;
+  right: 5px;
+  transform: rotate(180deg);
+}
+
+.vcard-center {
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.vcard-center.ace-spade {
+  font-size: 1.95rem;
+  text-shadow: 0 2px 6px rgba(182, 133, 35, 0.45);
+}
+
+.vcard-court-emblem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(182, 133, 35, 0.45);
+  background: rgba(216, 172, 67, 0.12);
+  line-height: 1;
+}
+
+.vcard-court-rank {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.vcard-court-suit {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 480px) {
+  .vcard-corner {
+    font-size: 0.68rem;
+  }
+  .vcard-center {
+    font-size: 1.3rem;
+  }
+  .vcard-center.ace-spade {
+    font-size: 1.6rem;
+  }
+}
+
+/* Luxury Crimson & Gold Filigree Card Back */
+.vcard-back {
+  background: linear-gradient(145deg, #8c1928 0%, #520a14 100%);
+  border: 2px solid #faf2df;
+  padding: 4px;
+}
+
+.vcard-back-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  border: 1px solid rgba(245, 218, 136, 0.65);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(245, 218, 136, 0.14) 0 3px,
+      transparent 3px 6px
+    );
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold-bright);
+  font-size: 1.15rem;
+}

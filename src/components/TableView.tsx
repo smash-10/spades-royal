@@ -2,10 +2,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Bot,
   CheckCircle2,
   ClipboardList,
   Crown,
   Dices,
+  Eye,
+  History,
   Play,
   QrCode,
   RefreshCw,
@@ -20,11 +23,14 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   playBaggedSound,
+  playCardSnap,
   playChipSound,
   playDealChime,
   playNilMade,
   playSetSound,
   playSoftTap,
+  playSpadesBroken,
+  playTrickSweep,
   playVictoryFanfare,
 } from '../lib/sounds';
 import {
@@ -45,8 +51,12 @@ import { computeCareerStats } from '../lib/statsEngine';
 import {
   beginTrickEntry,
   claimSeat,
+  collectCompletedTrick,
   createRematch,
+  fillEmptySeatsWithBots,
   fillSamplePlayers,
+  playVirtualCard,
+  revealVirtualHand,
   rotateLobbyDealer,
   scoreCurrentRound,
   startGame,
@@ -57,12 +67,20 @@ import {
   vacateSeat,
 } from '../lib/store';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
+import {
+  chooseBotBid,
+  chooseBotCard,
+  formatRank,
+  getLegalCards,
+  SUIT_SYMBOL,
+} from '../lib/virtualDeck';
 import type { Profile, Room, RoundEvent, SeatIndex } from '../types/spades';
 import { AvatarBadge } from './AvatarBadge';
 import { CenterTrickFan, MiniCardFan, PlayingCardNumButton } from './CardProps';
 import { CelebrationBurst } from './CelebrationBurst';
 import { QrInviteModal } from './QrInviteModal';
 import { ScorecardModal } from './ScorecardModal';
+import { VirtualPlayCard } from './VirtualPlayCard';
 
 interface TableViewProps {
   room: Room;
@@ -156,8 +174,10 @@ export function TableView({
 }: TableViewProps) {
   const [showQr, setShowQr] = useState(false);
   const [showScorecard, setShowScorecard] = useState(false);
+  const [showLastTrick, setShowLastTrick] = useState(false);
   const [proxySeat, setProxySeat] = useState<SeatIndex | null>(null);
   const [hostEditingBidSeat, setHostEditingBidSeat] = useState<SeatIndex | null>(null);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [banners, setBanners] = useState<ActiveBanner[]>([]);
@@ -166,8 +186,13 @@ export function TableView({
   const prevRoundCountRef = useRef<number>(room.rounds.length);
   const prevBidCountRef = useRef<number>(Object.keys(room.current_bids).length);
   const prevStatusRef = useRef<string>(room.status);
+  const prevTrickLenRef = useRef<number>(room.virtual_state?.currentTrick.length ?? 0);
+  const prevSpadesBrokenRef = useRef<boolean>(room.virtual_state?.spadesBroken ?? false);
 
+  const isVirtual = room.rules.tableType === 'virtual';
+  const vs = room.virtual_state ?? null;
   const isHost = room.host_profile_id === currentProfile.id;
+
   const mySeatIndex = useMemo<SeatIndex | null>(() => {
     const idx = room.seats.findIndex((s) => s?.profileId === currentProfile.id);
     return idx >= 0 ? (idx as SeatIndex) : null;
@@ -189,6 +214,33 @@ export function TableView({
     [allRooms, profiles, room.session_id]
   );
 
+  // Determine whose virtual hand to display at the bottom (usually yours; if host proxying a seat, or spectating, falls back cleanly)
+  const myHand = useMemo(
+    () => (isVirtual && vs && mySeatIndex !== null ? vs.hands[mySeatIndex] ?? [] : []),
+    [isVirtual, vs, mySeatIndex]
+  );
+
+  const isMyVirtualPlayTurn = Boolean(
+    isVirtual &&
+      room.status === 'playing' &&
+      vs &&
+      !vs.trickComplete &&
+      mySeatIndex !== null &&
+      vs.turnSeat === mySeatIndex
+  );
+
+  const legalCardIds = useMemo(() => {
+    if (!isMyVirtualPlayTurn || !vs) return new Set<string>();
+    return new Set(
+      getLegalCards(myHand, vs.currentTrick, vs.spadesBroken).map((c) => c.id)
+    );
+  }, [isMyVirtualPlayTurn, vs, myHand]);
+
+  // Clear selected card when turn or trick advances
+  useEffect(() => {
+    setSelectedCardId(null);
+  }, [vs?.trickNumber, vs?.turnSeat, room.status, room.current_round]);
+
   // Trigger sound effects, banners, and celebration bursts on live updates
   useEffect(() => {
     const bidCount = Object.keys(room.current_bids).length;
@@ -198,6 +250,32 @@ export function TableView({
       playDealChime();
     }
     prevBidCountRef.current = bidCount;
+
+    // Virtual card play sounds + Spades Broken banner
+    const curTrickLen = vs?.currentTrick.length ?? 0;
+    const curBroken = vs?.spadesBroken ?? false;
+    if (isVirtual && room.status === 'playing') {
+      if (curBroken && !prevSpadesBrokenRef.current) {
+        playSpadesBroken();
+        const sbBanner: ActiveBanner = {
+          id: `spades-broken-${Date.now()}`,
+          title: '♠ SPADES BROKEN!',
+          sub: 'Spades can now be led on any trick',
+          pts: '♠',
+          tone: 'positive',
+        };
+        setBanners([sbBanner]);
+        window.setTimeout(() => {
+          setBanners((prev) => prev.filter((b) => b.id !== sbBanner.id));
+        }, 2800);
+      } else if (curTrickLen > prevTrickLenRef.current) {
+        playCardSnap();
+      } else if (curTrickLen === 0 && prevTrickLenRef.current === 4) {
+        playTrickSweep();
+      }
+    }
+    prevTrickLenRef.current = curTrickLen;
+    prevSpadesBrokenRef.current = curBroken;
 
     if (room.rounds.length > prevRoundCountRef.current) {
       const latest = room.rounds[room.rounds.length - 1];
@@ -243,7 +321,7 @@ export function TableView({
 
     prevRoundCountRef.current = room.rounds.length;
     prevStatusRef.current = room.status;
-  }, [room.rounds, room.current_bids, room.status]);
+  }, [room.rounds, room.current_bids, room.status, isVirtual, vs?.currentTrick.length, vs?.spadesBroken]);
 
   useEffect(() => {
     setHostEditingBidSeat(null);
@@ -251,6 +329,67 @@ export function TableView({
       setProxySeat(null);
     }
   }, [room.status, room.current_round]);
+
+  // ==========================================
+  // Virtual Mode: Host-driven Bot AI & Trick Sweep Automation
+  // ==========================================
+  useEffect(() => {
+    if (!isVirtual || !vs || !isHost) return;
+
+    // 1. Auto-sweep completed 4-card trick after 1.4s so players see all 4 cards & winner
+    if (room.status === 'playing' && vs.trickComplete) {
+      const timer = window.setTimeout(() => {
+        collectCompletedTrick(room.code).catch(() => {});
+      }, 1400);
+      return () => window.clearTimeout(timer);
+    }
+
+    // 2. Bot bidding turn
+    if (room.status === 'bidding' && activeBidderSeat !== null) {
+      const seat = room.seats[activeBidderSeat];
+      if (seat?.isBot) {
+        const hand = vs.hands[activeBidderSeat] ?? [];
+        const timer = window.setTimeout(() => {
+          const decision = chooseBotBid(hand, room, activeBidderSeat);
+          submitBid({
+            roomCode: room.code,
+            seatIndex: activeBidderSeat,
+            bid: decision.bid,
+            blindNil: decision.blindNil,
+            isHostOverride: true,
+          }).catch(() => {});
+        }, 720);
+        return () => window.clearTimeout(timer);
+      }
+    }
+
+    // 3. Bot card play turn
+    if (room.status === 'playing' && !vs.trickComplete) {
+      const seat = room.seats[vs.turnSeat];
+      if (seat?.isBot) {
+        const hand = vs.hands[vs.turnSeat] ?? [];
+        if (hand.length > 0) {
+          const timer = window.setTimeout(() => {
+            const card = chooseBotCard(hand, vs, room, vs.turnSeat);
+            if (card) {
+              playVirtualCard({
+                roomCode: room.code,
+                seatIndex: vs.turnSeat,
+                cardId: card.id,
+              }).catch(() => {});
+            }
+          }, 680);
+          return () => window.clearTimeout(timer);
+        }
+      }
+    }
+  }, [
+    isVirtual,
+    isHost,
+    room,
+    vs,
+    activeBidderSeat,
+  ]);
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -279,10 +418,30 @@ export function TableView({
       return;
     }
 
-    if (isHost && room.status === 'playing') {
+    if (!isVirtual && isHost && room.status === 'playing') {
       setHostEditingBidSeat(seatIdx);
-    } else if (isHost && room.status === 'tricks') {
+    } else if (!isVirtual && isHost && room.status === 'tricks') {
       setProxySeat(seatIdx);
+    }
+  };
+
+  const handleTapHandCard = (cardId: string) => {
+    if (!isMyVirtualPlayTurn || mySeatIndex === null || busy) return;
+    if (!legalCardIds.has(cardId)) return;
+
+    if (selectedCardId === cardId) {
+      // Second tap on raised card plays it immediately!
+      setSelectedCardId(null);
+      runAction(() =>
+        playVirtualCard({
+          roomCode: room.code,
+          seatIndex: mySeatIndex,
+          cardId,
+        })
+      );
+    } else {
+      playSoftTap();
+      setSelectedCardId(cardId);
     }
   };
 
@@ -290,7 +449,9 @@ export function TableView({
     const seat = room.seats[seatIdx];
     const team = getTeamForSeat(seatIdx);
     const isDealer = room.dealer_seat === seatIdx;
-    const isActiveTurn = room.status === 'bidding' && activeBidderSeat === seatIdx;
+    const isActiveTurn =
+      (room.status === 'bidding' && activeBidderSeat === seatIdx) ||
+      (isVirtual && room.status === 'playing' && vs && !vs.trickComplete && vs.turnSeat === seatIdx);
     const bidEntry = room.current_bids[seatIdx];
     const tricksVal = room.current_tricks[seatIdx];
     const isMe = seat?.profileId === currentProfile.id;
@@ -322,35 +483,32 @@ export function TableView({
     }
 
     const roleHint =
-      slotPosition === 'bottom' && isMe
-        ? 'YOU'
-        : slotPosition === 'top' && room.mode === 'partners' && mySeatIndex !== null
-          ? 'PARTNER'
-          : isActiveTurn
-            ? 'BIDDING'
-            : null;
+      isActiveTurn
+        ? room.status === 'bidding'
+          ? 'BIDDING'
+          : 'YOUR PLAY'
+        : slotPosition === 'bottom' && isMe
+          ? 'YOU'
+          : slotPosition === 'top' && room.mode === 'partners' && mySeatIndex !== null
+            ? 'PARTNER'
+            : seat.isBot
+              ? 'BOT'
+              : null;
 
     return (
       <div
         key={seatIdx}
         className={`seat-pod seat-slot-${slotPosition} ${isActiveTurn ? 'active-turn' : ''}`}
         onClick={() => handleSeatClick(seatIdx)}
-        style={{ cursor: room.status === 'lobby' || isHost ? 'pointer' : 'default' }}
-        title={
-          isHost && room.status === 'playing'
-            ? 'Host: tap to edit bid'
-            : isHost && room.status === 'tricks'
-              ? 'Host: tap to enter tricks for this seat'
-              : undefined
-        }
+        style={{ cursor: room.status === 'lobby' || (!isVirtual && isHost) ? 'pointer' : 'default' }}
       >
         {roleHint && (
           <span className={`seat-role-hint ${isActiveTurn ? 'turn-tag' : ''}`}>{roleHint}</span>
         )}
 
         <div className="seat-avatar-stage">
-          {isInGame && (slotPosition === 'top' || slotPosition === 'bottom') && (
-            <MiniCardFan active={isActiveTurn} compact={slotPosition === 'top'} />
+          {isInGame && (slotPosition === 'top' || (!isVirtual && slotPosition === 'bottom')) && (
+            <MiniCardFan active={Boolean(isActiveTurn)} compact={slotPosition === 'top'} />
           )}
 
           <div className="seat-avatar-wrap">
@@ -385,7 +543,8 @@ export function TableView({
               {bidEntry.bid === 0 ? formatBidLabel(bidEntry) : `Bid ${bidEntry.bid}`}
             </span>
           )}
-          {room.status === 'tricks' && typeof tricksVal === 'number' && (
+          {((room.status === 'tricks' && typeof tricksVal === 'number') ||
+            (isVirtual && room.status === 'playing' && typeof tricksVal === 'number')) && (
             <span className="tricks-chip pop-in">Won {tricksVal}</span>
           )}
         </div>
@@ -393,6 +552,7 @@ export function TableView({
     );
   };
 
+  // Determine whose bid controls are open right now
   const targetBidSeat: SeatIndex | null =
     hostEditingBidSeat !== null
       ? hostEditingBidSeat
@@ -402,8 +562,16 @@ export function TableView({
           : null
         : null;
 
+  // In Virtual Mode, check if Blind Nil is allowed & player hasn't peeked at their hand yet
+  const virtualHandRevealed =
+    !isVirtual ||
+    !vs ||
+    mySeatIndex === null ||
+    Boolean(vs.revealedSeats[mySeatIndex]) ||
+    !canBidBlindNil(room, mySeatIndex);
+
   const activeTrickSeat: SeatIndex | null =
-    room.status === 'tricks'
+    !isVirtual && room.status === 'tricks'
       ? isHost && proxySeat !== null
         ? proxySeat
         : mySeatIndex
@@ -413,6 +581,21 @@ export function TableView({
   const teamBBid = (room.current_bids[1]?.bid ?? 0) + (room.current_bids[3]?.bid ?? 0);
   const filledSeatsCount = room.seats.filter(Boolean).length;
   const bidOrder = getBidOrder(room.dealer_seat);
+
+  const selectedCardObj = myHand.find((c) => c.id === selectedCardId) ?? null;
+
+  // Map current trick cards to spatial felt positions (top / left / right / bottom)
+  const trickBySlot = useMemo(() => {
+    const map: Partial<Record<'top' | 'left' | 'right' | 'bottom', { seatIndex: SeatIndex; card: typeof myHand[number] }>> = {};
+    if (!vs) return map;
+    for (const played of vs.currentTrick) {
+      if (played.seatIndex === visualSeats.top) map.top = played;
+      else if (played.seatIndex === visualSeats.left) map.left = played;
+      else if (played.seatIndex === visualSeats.right) map.right = played;
+      else if (played.seatIndex === visualSeats.bottom) map.bottom = played;
+    }
+    return map;
+  }, [vs, visualSeats]);
 
   return (
     <div className="table-page">
@@ -455,15 +638,25 @@ export function TableView({
           </button>
 
           <span className="round-badge tabular">
+            {isVirtual ? '♠ Virtual · ' : ''}
             {room.status === 'lobby'
               ? 'Seating'
               : room.status === 'finished'
                 ? `Final · ${room.rounds.length} Rds`
-                : `Round ${room.current_round}`}
+                : `Rd ${room.current_round}`}
           </span>
         </div>
 
         <div className="table-hud-right">
+          {isVirtual && vs?.lastTrick && (
+            <button
+              type="button"
+              className="btn btn-surface btn-sm"
+              onClick={() => setShowLastTrick(true)}
+            >
+              <History size={14} /> Last Trick
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-surface btn-sm"
@@ -561,7 +754,7 @@ export function TableView({
         <div className="rail-brass-stud bl" aria-hidden="true" />
         <div className="rail-brass-stud br" aria-hidden="true" />
 
-        <div className="felt-arena">
+        <div className={`felt-arena ${isVirtual && room.status === 'playing' ? 'virtual-playing' : ''}`}>
           <div className="felt-spotlight" aria-hidden="true" />
           <img
             src="/assets/table_crest_emblem.jpg"
@@ -580,13 +773,16 @@ export function TableView({
             {room.status === 'lobby' && (
               <div className="center-pill-card">
                 <div className="center-kicker">
+                  {isVirtual ? '♠ Virtual Deck · ' : ''}
                   {room.mode === 'partners'
                     ? '2v2 Partnerships · Across = Partners'
                     : '4-Player Cutthroat'}
                 </div>
                 <div className="center-headline">{filledSeatsCount} / 4 Players Seated</div>
                 <div className="center-sub">
-                  Tap an open seat around the rail, or share the QR code so friends join on their phones.
+                  {isVirtual
+                    ? 'Invite friends via QR code, or add smart AI Bots to play right now!'
+                    : 'Tap an open seat around the rail, or share the QR code so friends join on their phones.'}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
@@ -610,7 +806,18 @@ export function TableView({
                         {room.seats[room.dealer_seat]?.name ?? SEAT_LABELS[room.dealer_seat]}
                       </button>
 
-                      {!isSupabaseConfigured && filledSeatsCount < 4 && (
+                      {isVirtual && filledSeatsCount < 4 && (
+                        <button
+                          type="button"
+                          className="btn btn-surface btn-sm btn-full"
+                          disabled={busy}
+                          onClick={() => runAction(() => fillEmptySeatsWithBots(room.code))}
+                        >
+                          <Bot size={15} /> Fill Open Seats with AI Bots
+                        </button>
+                      )}
+
+                      {!isVirtual && !isSupabaseConfigured && filledSeatsCount < 4 && (
                         <button
                           type="button"
                           className="btn btn-surface btn-sm btn-full"
@@ -638,7 +845,9 @@ export function TableView({
 
             {room.status === 'bidding' && (
               <div className="center-pill-card">
-                <div className="center-kicker">Round {room.current_round} · Bidding</div>
+                <div className="center-kicker">
+                  Round {room.current_round} · {isVirtual ? 'Virtual Bidding' : 'Bidding'}
+                </div>
                 <div className="center-headline">
                   {activeBidderSeat !== null
                     ? activeBidderSeat === mySeatIndex
@@ -667,7 +876,8 @@ export function TableView({
               </div>
             )}
 
-            {room.status === 'playing' && (
+            {/* PHYSICAL MODE: Hand in Progress */}
+            {!isVirtual && room.status === 'playing' && (
               <div className="center-pill-card playing-stage">
                 <CenterTrickFan />
                 <div className="center-kicker">Hand in Progress · Round {room.current_round}</div>
@@ -704,7 +914,58 @@ export function TableView({
               </div>
             )}
 
-            {room.status === 'tricks' && (
+            {/* VIRTUAL MODE: Live 4-Card Trick Arena on the Felt! */}
+            {isVirtual && room.status === 'playing' && vs && (
+              <div className="virtual-trick-arena">
+                <div className="virtual-trick-meta tabular">
+                  <span>Trick {vs.trickNumber} / 13</span>
+                  <span className={`spades-status-dot ${vs.spadesBroken ? 'broken' : ''}`}>
+                    ♠ {vs.spadesBroken ? 'Broken' : 'Not Broken'}
+                  </span>
+                </div>
+
+                <div className="virtual-trick-cross">
+                  {(['top', 'left', 'right', 'bottom'] as const).map((slot) => {
+                    const played = trickBySlot[slot];
+                    if (!played) {
+                      return <div key={slot} className={`vtrick-slot slot-${slot} empty`} />;
+                    }
+                    const isWinner =
+                      vs.trickComplete && vs.trickWinnerSeat === played.seatIndex;
+                    return (
+                      <div key={slot} className={`vtrick-slot slot-${slot} pop-in`}>
+                        <VirtualPlayCard
+                          card={played.card}
+                          size="table"
+                          winner={isWinner}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="virtual-trick-footer">
+                  {vs.trickComplete && vs.trickWinnerSeat !== null ? (
+                    <button
+                      type="button"
+                      className="trick-winner-pill"
+                      onClick={() => runAction(() => collectCompletedTrick(room.code))}
+                    >
+                      🏆 {room.seats[vs.trickWinnerSeat]?.name} takes trick {vs.trickNumber}!
+                    </button>
+                  ) : (
+                    <span className="trick-turn-pill">
+                      {vs.turnSeat === mySeatIndex
+                        ? 'Your turn — tap a card below'
+                        : `Waiting for ${room.seats[vs.turnSeat]?.name}...`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* PHYSICAL MODE: Trick Entry */}
+            {!isVirtual && room.status === 'tricks' && (
               <div className="center-pill-card">
                 <div className="center-kicker">Round {room.current_round} · Count Books</div>
                 <div className="center-headline">Enter Tricks Won</div>
@@ -817,6 +1078,86 @@ export function TableView({
         </div>
       </div>
 
+      {/* VIRTUAL MODE: Your Interactive Hand Fan (Visible during Bidding & Playing!) */}
+      {isVirtual &&
+        vs &&
+        mySeatIndex !== null &&
+        (room.status === 'bidding' || room.status === 'playing') &&
+        myHand.length > 0 && (
+          <div className="virtual-hand-dock">
+            <div className="dock-header" style={{ marginBottom: 10 }}>
+              <div className="dock-title" style={{ fontSize: '0.94rem' }}>
+                <span className="dock-suit-emblem">♠</span>
+                Your Hand ({myHand.length})
+              </div>
+
+              {room.status === 'bidding' && !virtualHandRevealed && (
+                <button
+                  type="button"
+                  className="btn btn-gold btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    playCardSnap();
+                    runAction(() => revealVirtualHand(room.code, mySeatIndex));
+                  }}
+                >
+                  <Eye size={14} /> Flip &amp; Look at Cards
+                </button>
+              )}
+
+              {isMyVirtualPlayTurn && selectedCardObj && (
+                <button
+                  type="button"
+                  className="btn btn-gold btn-sm pop-in"
+                  disabled={busy}
+                  onClick={() => handleTapHandCard(selectedCardObj.id)}
+                >
+                  Play {formatRank(selectedCardObj.rank)}
+                  {SUIT_SYMBOL[selectedCardObj.suit]} →
+                </button>
+              )}
+
+              {isMyVirtualPlayTurn && !selectedCardObj && (
+                <span style={{ fontSize: '0.78rem', color: 'var(--gold-bright)', fontWeight: 700 }}>
+                  Tap a card to select, tap again to play
+                </span>
+              )}
+            </div>
+
+            <div className="virtual-hand-fan">
+              {myHand.map((card) => {
+                const faceDown = room.status === 'bidding' && !virtualHandRevealed;
+                const legal =
+                  room.status === 'playing'
+                    ? isMyVirtualPlayTurn
+                      ? legalCardIds.has(card.id)
+                      : true
+                    : true;
+                return (
+                  <VirtualPlayCard
+                    key={card.id}
+                    card={card}
+                    size="hand"
+                    faceDown={faceDown}
+                    legal={legal}
+                    selected={selectedCardId === card.id}
+                    onClick={
+                      isMyVirtualPlayTurn
+                        ? () => handleTapHandCard(card.id)
+                        : faceDown
+                          ? () => {
+                              playCardSnap();
+                              runAction(() => revealVirtualHand(room.code, mySeatIndex));
+                            }
+                          : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+
       {/* Tactile Playing-Card Bid Picker Dock */}
       {targetBidSeat !== null && (
         <div className="action-dock">
@@ -843,85 +1184,135 @@ export function TableView({
             )}
           </div>
 
-          <div className="nil-row">
-            <button
-              type="button"
-              className="nil-btn nil"
-              disabled={busy}
-              onClick={() =>
-                runAction(async () => {
-                  await submitBid({
-                    roomCode: room.code,
-                    seatIndex: targetBidSeat,
-                    bid: 0,
-                    blindNil: false,
-                    isHostOverride:
-                      isHost && (hostEditingBidSeat !== null || targetBidSeat !== mySeatIndex),
-                  });
-                  setHostEditingBidSeat(null);
-                  setProxySeat(null);
-                })
-              }
-            >
-              <span>♠</span> Nil <small>(+{room.rules.nilPoints})</small>
-            </button>
+          {/* In Virtual Mode, if hand is still face-down, show Blind Nil vs Flip Cards cleanly! */}
+          {isVirtual && targetBidSeat === mySeatIndex && !virtualHandRevealed ? (
+            <div className="nil-row">
+              <button
+                type="button"
+                className="nil-btn blind-nil"
+                disabled={busy}
+                onClick={() =>
+                  runAction(async () => {
+                    await submitBid({
+                      roomCode: room.code,
+                      seatIndex: targetBidSeat,
+                      bid: 0,
+                      blindNil: true,
+                    });
+                  })
+                }
+              >
+                <span>★</span> Bid Blind Nil (+{room.rules.blindNilPoints})
+              </button>
+              <button
+                type="button"
+                className="nil-btn nil"
+                disabled={busy}
+                onClick={() => {
+                  playCardSnap();
+                  runAction(() => revealVirtualHand(room.code, targetBidSeat));
+                }}
+              >
+                <Eye size={16} /> Look at My Hand First
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="nil-row">
+                <button
+                  type="button"
+                  className="nil-btn nil"
+                  disabled={busy}
+                  onClick={() =>
+                    runAction(async () => {
+                      await submitBid({
+                        roomCode: room.code,
+                        seatIndex: targetBidSeat,
+                        bid: 0,
+                        blindNil: false,
+                        isHostOverride:
+                          isHost &&
+                          (hostEditingBidSeat !== null || targetBidSeat !== mySeatIndex),
+                      });
+                      setHostEditingBidSeat(null);
+                      setProxySeat(null);
+                    })
+                  }
+                >
+                  <span>♠</span> Nil <small>(+{room.rules.nilPoints})</small>
+                </button>
 
-            <button
-              type="button"
-              className="nil-btn blind-nil"
-              disabled={busy || !canBidBlindNil(room, targetBidSeat)}
-              onClick={() =>
-                runAction(async () => {
-                  await submitBid({
-                    roomCode: room.code,
-                    seatIndex: targetBidSeat,
-                    bid: 0,
-                    blindNil: true,
-                    isHostOverride:
-                      isHost && (hostEditingBidSeat !== null || targetBidSeat !== mySeatIndex),
-                  });
-                  setHostEditingBidSeat(null);
-                  setProxySeat(null);
-                })
-              }
-            >
-              <span>★</span> Blind Nil <small>(+{room.rules.blindNilPoints})</small>
-            </button>
-          </div>
-
-          <div className="number-pad-grid tabular">
-            {Array.from({ length: 13 }, (_, idx) => idx + 1).map((num) => {
-              const minFloor = getMinAllowedBidForSeat(room, targetBidSeat);
-              const disabledByMin = hostEditingBidSeat === null && num < minFloor;
-              const isSelected = room.current_bids[targetBidSeat]?.bid === num;
-              return (
-                <PlayingCardNumButton
-                  key={num}
-                  value={num}
-                  suit="♠"
-                  selected={isSelected}
-                  disabled={busy || disabledByMin}
+                <button
+                  type="button"
+                  className="nil-btn blind-nil"
+                  disabled={
+                    busy ||
+                    !canBidBlindNil(room, targetBidSeat) ||
+                    (isVirtual && targetBidSeat === mySeatIndex && virtualHandRevealed)
+                  }
                   title={
-                    disabledByMin ? `Team minimum bid requires at least ${minFloor}` : undefined
+                    isVirtual && virtualHandRevealed
+                      ? 'Already looked at cards — Blind Nil must be bid face-down'
+                      : undefined
                   }
                   onClick={() =>
                     runAction(async () => {
                       await submitBid({
                         roomCode: room.code,
                         seatIndex: targetBidSeat,
-                        bid: num,
-                        blindNil: false,
+                        bid: 0,
+                        blindNil: true,
                         isHostOverride:
-                          isHost && (hostEditingBidSeat !== null || targetBidSeat !== mySeatIndex),
+                          isHost &&
+                          (hostEditingBidSeat !== null || targetBidSeat !== mySeatIndex),
                       });
                       setHostEditingBidSeat(null);
                       setProxySeat(null);
                     })
                   }
-                />
-              );
-            })}
-          </div>
+                >
+                  <span>★</span> Blind Nil <small>(+{room.rules.blindNilPoints})</small>
+                </button>
+              </div>
+
+              <div className="number-pad-grid tabular">
+                {Array.from({ length: 13 }, (_, idx) => idx + 1).map((num) => {
+                  const minFloor = getMinAllowedBidForSeat(room, targetBidSeat);
+                  const disabledByMin = hostEditingBidSeat === null && num < minFloor;
+                  const isSelected = room.current_bids[targetBidSeat]?.bid === num;
+                  return (
+                    <PlayingCardNumButton
+                      key={num}
+                      value={num}
+                      suit="♠"
+                      selected={isSelected}
+                      disabled={busy || disabledByMin}
+                      title={
+                        disabledByMin
+                          ? `Team minimum bid requires at least ${minFloor}`
+                          : undefined
+                      }
+                      onClick={() =>
+                        runAction(async () => {
+                          await submitBid({
+                            roomCode: room.code,
+                            seatIndex: targetBidSeat,
+                            bid: num,
+                            blindNil: false,
+                            isHostOverride:
+                              isHost &&
+                              (hostEditingBidSeat !== null || targetBidSeat !== mySeatIndex),
+                          });
+                          setHostEditingBidSeat(null);
+                          setProxySeat(null);
+                        })
+                      }
+                    />
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -944,7 +1335,7 @@ export function TableView({
             </strong>{' '}
             to lock in their bid...
           </div>
-          {isHost && (
+          {isHost && !room.seats[activeBidderSeat]?.isBot && (
             <button
               type="button"
               className="btn btn-surface btn-sm"
@@ -956,8 +1347,8 @@ export function TableView({
         </div>
       )}
 
-      {/* Playing-Card Trick Entry Dock */}
-      {room.status === 'tricks' && activeTrickSeat !== null && (
+      {/* PHYSICAL MODE: Playing-Card Trick Entry Dock */}
+      {!isVirtual && room.status === 'tricks' && activeTrickSeat !== null && (
         <div className="action-dock">
           <div className="dock-header">
             <div className="dock-title">
@@ -1106,7 +1497,7 @@ export function TableView({
                 <Crown size={12} style={{ verticalAlign: '-2px', marginRight: 3 }} />
                 Host
               </span>
-              {(room.status === 'bidding' || room.status === 'playing') &&
+              {(room.status === 'bidding' || (!isVirtual && room.status === 'playing')) &&
                 Object.keys(room.current_bids).length > 0 && (
                   <button
                     type="button"
@@ -1124,10 +1515,10 @@ export function TableView({
                   disabled={busy}
                   onClick={() => runAction(() => undoLastRound(room.code))}
                 >
-                  <RotateCcw size={13} /> Undo Last Round
+                  <RotateCcw size={13} /> {isVirtual ? 'Redeal Last Round' : 'Undo Last Round'}
                 </button>
               )}
-              {room.status === 'playing' && (
+              {!isVirtual && room.status === 'playing' && (
                 <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                   (Tap any seat to edit bid)
                 </span>
@@ -1139,7 +1530,7 @@ export function TableView({
             <div className="host-bar-group">
               <span className="host-label">Test POV:</span>
               {room.seats.map((seat, idx) =>
-                seat ? (
+                seat && !seat.isBot ? (
                   <button
                     key={idx}
                     type="button"
@@ -1157,6 +1548,34 @@ export function TableView({
 
       {showQr && <QrInviteModal roomCode={room.code} onClose={() => setShowQr(false)} />}
       {showScorecard && <ScorecardModal room={room} onClose={() => setShowScorecard(false)} />}
+
+      {/* Last Trick Peek Modal */}
+      {showLastTrick && vs?.lastTrick && (
+        <div className="modal-backdrop" onClick={() => setShowLastTrick(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>Previous Trick #{vs.lastTrick.trickNumber}</h2>
+              <button className="icon-btn" onClick={() => setShowLastTrick(false)} aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, justifyItems: 'center' }}>
+              {vs.lastTrick.cards.map((p) => (
+                <div key={p.card.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                  <VirtualPlayCard
+                    card={p.card}
+                    size="table"
+                    winner={vs.lastTrick?.winnerSeat === p.seatIndex}
+                  />
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ivory)' }}>
+                    {room.seats[p.seatIndex]?.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

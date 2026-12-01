@@ -438,6 +438,30 @@ export function App() {
                   </span>
                 </div>
 
+                <span className="field-label">Table Style</span>
+                <div className="mode-toggle-grid">
+                  <button
+                    type="button"
+                    className={`mode-option ${(rules.tableType ?? 'physical') === 'physical' ? 'selected' : ''}`}
+                    onClick={() => setRules((r) => ({ ...r, tableType: 'physical' }))}
+                  >
+                    <div className="mode-option-title">
+                      <span style={{ color: 'var(--gold-bright)' }}>🂡</span> Live Physical Cards
+                    </div>
+                    <div className="mode-option-desc">Real deck at your table · live bids &amp; scoring</div>
+                  </button>
+                  <button
+                    type="button"
+                    className={`mode-option ${rules.tableType === 'virtual' ? 'selected' : ''}`}
+                    onClick={() => setRules((r) => ({ ...r, tableType: 'virtual' }))}
+                  >
+                    <div className="mode-option-title">
+                      <span style={{ color: 'var(--gold-bright)' }}>♠</span> Virtual Deck (Play!)
+                    </div>
+                    <div className="mode-option-desc">Deal 13 cards to each phone · optional AI bots</div>
+                  </button>
+                </div>
+
                 <span className="field-label">Game Mode</span>
                 <div className="mode-toggle-grid">
                   <button
@@ -675,6 +699,7 @@ export function App() {
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <span className="room-code-chip">{r.code}</span>
                                 <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>
+                                  {r.rules.tableType === 'virtual' ? '♠ Virtual · ' : ''}
                                   {r.mode === 'partners' ? '2v2' : 'Cutthroat'} · {r.rules.targetScore}
                                 </span>
                               </div>

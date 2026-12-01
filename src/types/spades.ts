@@ -1,5 +1,7 @@
 export type GameMode = 'partners' | 'cutthroat';
 
+export type TableType = 'physical' | 'virtual';
+
 export type RoomStatus = 'lobby' | 'bidding' | 'playing' | 'tricks' | 'finished';
 
 export type SeatIndex = 0 | 1 | 2 | 3;
@@ -7,6 +9,41 @@ export type SeatIndex = 0 | 1 | 2 | 3;
 export type TeamKey = 'A' | 'B';
 
 export type FeltTheme = 'emerald' | 'navy' | 'crimson';
+
+export type Suit = 'diamonds' | 'clubs' | 'hearts' | 'spades';
+
+export type Rank = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+
+export interface Card {
+  id: string; // e.g., 'AS', '10H', '2C'
+  suit: Suit;
+  rank: Rank;
+}
+
+export interface PlayedCard {
+  seatIndex: SeatIndex;
+  card: Card;
+}
+
+export interface CompletedTrick {
+  trickNumber: number;
+  cards: PlayedCard[];
+  winnerSeat: SeatIndex;
+}
+
+export interface VirtualState {
+  hands: Record<number, Card[]>;
+  trickNumber: number; // 1..13
+  leadSeat: SeatIndex;
+  turnSeat: SeatIndex;
+  spadesBroken: boolean;
+  spadesJustBroken?: boolean;
+  currentTrick: PlayedCard[];
+  trickComplete: boolean;
+  trickWinnerSeat: SeatIndex | null;
+  lastTrick: CompletedTrick | null;
+  revealedSeats: Record<number, boolean>;
+}
 
 export interface AvatarOption {
   id: string;
@@ -31,6 +68,7 @@ export interface GameNightSession {
 }
 
 export interface RoomRules {
+  tableType?: TableType; // defaults to 'physical' for older rooms
   targetScore: 250 | 300 | 500;
   bagPenaltyThreshold: number; // 10 standard, 0 disabled
   bagPenaltyPoints: number; // -100 standard
@@ -47,6 +85,7 @@ export interface SeatPlayer {
   profileId: string;
   name: string;
   avatar: string;
+  isBot?: boolean;
   joinedAt: string;
 }
 
@@ -128,6 +167,7 @@ export interface Room {
   current_tricks: Record<number, number>;
   rounds: RoundRecord[];
   team_names: { A: string; B: string };
+  virtual_state?: VirtualState | null;
   winner: WinnerInfo | null;
   rematch_room_code: string | null;
   created_at: string;

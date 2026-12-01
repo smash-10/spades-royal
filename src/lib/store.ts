@@ -7,6 +7,7 @@ import type {
   RoomRules,
   SeatIndex,
   SeatPlayer,
+  VirtualState,
 } from '../types/spades';
 import { hashPin } from './avatars';
 import {
@@ -18,6 +19,7 @@ import {
   scoreRound,
 } from './spadesEngine';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
+import { dealVirtualState, determineTrickWinner, getLegalCards } from './virtualDeck';
 
 const STORAGE_PROFILES = 'spades_royal_profiles_v1';
 const STORAGE_SESSIONS = 'spades_royal_sessions_v1';
@@ -26,6 +28,13 @@ const STORAGE_ACTIVE_PROFILE = 'spades_royal_active_profile_id';
 const CHANNEL_NAME = 'spades_royal_live_sync_v1';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const BOT_ROSTER = [
+  { id: 'bot-ace-0001', name: 'AceBot', avatar: 'spade-gold' },
+  { id: 'bot-duchess-0002', name: 'DuchessBot', avatar: 'diamond-ruby' },
+  { id: 'bot-baron-0003', name: 'BaronBot', avatar: 'crown-royal' },
+  { id: 'bot-viper-0004', name: 'ViperBot', avatar: 'club-emerald' },
+];
 
 function uuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -44,6 +53,34 @@ function generateRoomCode(): string {
     code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   }
   return code;
+}
+
+/**
+ * Transparently pack/unpack virtual_state inside team_names._virtual for Postgres
+ * so Virtual Deck works immediately with zero Supabase SQL migrations!
+ */
+interface RawDbTeamNames {
+  A: string;
+  B: string;
+  _virtual?: VirtualState | null;
+}
+
+function packTeamNames(room: Room): RawDbTeamNames {
+  return {
+    A: room.team_names.A,
+    B: room.team_names.B,
+    ...(room.virtual_state ? { _virtual: room.virtual_state } : {}),
+  };
+}
+
+function hydrateRoom(raw: Room & { team_names?: RawDbTeamNames }): Room {
+  const tn = raw.team_names ?? { A: 'Gold Team (N/S)', B: 'Ivory Team (E/W)' };
+  const virtualState = raw.virtual_state ?? tn._virtual ?? null;
+  return {
+    ...raw,
+    team_names: { A: tn.A, B: tn.B },
+    virtual_state: virtualState,
+  };
 }
 
 function readLocal<T>(key: string, fallback: T): T {
@@ -225,9 +262,9 @@ export async function listRooms(): Promise<Room[]> {
       .order('updated_at', { ascending: false })
       .limit(150);
     if (error) throw new Error(error.message);
-    return (data ?? []) as Room[];
+    return ((data ?? []) as (Room & { team_names?: RawDbTeamNames })[]).map(hydrateRoom);
   }
-  const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
+  const rooms = readLocal<Room[]>(STORAGE_ROOMS, []).map(hydrateRoom);
   return [...rooms].sort(
     (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
   );
@@ -244,11 +281,12 @@ export async function getRoomByCode(code: string): Promise<Room | null> {
       .eq('code', normalized)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    return (data as Room) ?? null;
+    return data ? hydrateRoom(data as Room & { team_names?: RawDbTeamNames }) : null;
   }
 
   const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
-  return rooms.find((r) => r.code === normalized) ?? null;
+  const found = rooms.find((r) => r.code === normalized);
+  return found ? hydrateRoom(found) : null;
 }
 
 async function saveRoom(room: Room): Promise<Room> {
@@ -265,7 +303,7 @@ async function saveRoom(room: Room): Promise<Room> {
         current_bids: updated.current_bids,
         current_tricks: updated.current_tricks,
         rounds: updated.rounds,
-        team_names: updated.team_names,
+        team_names: packTeamNames(updated),
         winner: updated.winner,
         rematch_room_code: updated.rematch_room_code,
         rules: updated.rules,
@@ -276,7 +314,7 @@ async function saveRoom(room: Room): Promise<Room> {
       .select()
       .single();
     if (error) throw new Error(error.message);
-    return data as Room;
+    return hydrateRoom(data as Room & { team_names?: RawDbTeamNames });
   }
 
   const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
@@ -325,7 +363,7 @@ export async function createRoom(params: {
     session_id: sessionId,
     host_profile_id: params.hostProfile.id,
     mode: params.mode,
-    rules: { ...params.rules },
+    rules: { tableType: 'physical', ...params.rules },
     status: 'lobby',
     dealer_seat: 0,
     current_round: 1,
@@ -334,6 +372,7 @@ export async function createRoom(params: {
     current_tricks: {},
     rounds: [],
     team_names: deriveTeamNames(initialSeats),
+    virtual_state: null,
     winner: null,
     rematch_room_code: null,
     created_at: now,
@@ -341,13 +380,15 @@ export async function createRoom(params: {
   };
 
   if (isSupabaseConfigured && supabase) {
+    const { virtual_state: _ignored, ...dbInsert } = room;
+    void _ignored;
     const { data, error } = await supabase
       .from('rooms')
-      .insert(room)
+      .insert({ ...dbInsert, team_names: packTeamNames(room) })
       .select()
       .single();
     if (error) throw new Error(error.message);
-    return data as Room;
+    return hydrateRoom(data as Room & { team_names?: RawDbTeamNames });
   }
 
   const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
@@ -396,6 +437,42 @@ export async function vacateSeat(roomCode: string, seatIndex: SeatIndex): Promis
 
   const nextSeats = [...room.seats];
   nextSeats[seatIndex] = null;
+
+  return saveRoom({
+    ...room,
+    seats: nextSeats,
+    team_names: deriveTeamNames(nextSeats),
+  });
+}
+
+export async function fillEmptySeatsWithBots(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'lobby') return room;
+
+  const takenIds = new Set(
+    room.seats.filter((s): s is SeatPlayer => Boolean(s)).map((s) => s.profileId)
+  );
+  const nextSeats = [...room.seats];
+  const now = new Date().toISOString();
+
+  for (let i = 0; i < 4; i++) {
+    if (nextSeats[i]) continue;
+    const bot = BOT_ROSTER.find((b) => !takenIds.has(b.id)) ?? {
+      id: `bot-${i}-${Date.now()}`,
+      name: `SpadesBot ${i + 1}`,
+      avatar: 'knight-navy',
+    };
+    takenIds.add(bot.id);
+    nextSeats[i] = {
+      seatIndex: i as SeatIndex,
+      profileId: bot.id,
+      name: bot.name,
+      avatar: bot.avatar,
+      isBot: true,
+      joinedAt: now,
+    };
+  }
 
   return saveRoom({
     ...room,
@@ -474,13 +551,34 @@ export async function startGame(roomCode: string): Promise<Room> {
     throw new Error('All 4 seats must be filled before starting.');
   }
 
+  const isVirtual = room.rules.tableType === 'virtual';
+
   return saveRoom({
     ...room,
     status: 'bidding',
     current_round: 1,
     current_bids: {},
-    current_tricks: {},
+    current_tricks: isVirtual ? { 0: 0, 1: 0, 2: 0, 3: 0 } : {},
+    virtual_state: isVirtual ? dealVirtualState(room.dealer_seat) : null,
     team_names: deriveTeamNames(room.seats),
+  });
+}
+
+export async function revealVirtualHand(
+  roomCode: string,
+  seatIndex: SeatIndex
+): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room || !room.virtual_state) throw new Error('Virtual table not active.');
+  return saveRoom({
+    ...room,
+    virtual_state: {
+      ...room.virtual_state,
+      revealedSeats: {
+        ...room.virtual_state.revealedSeats,
+        [seatIndex]: true,
+      },
+    },
   });
 }
 
@@ -520,9 +618,20 @@ export async function submitBid(params: {
 
   const allFourBid = [0, 1, 2, 3].every((s) => Boolean(nextBids[s]));
 
+  let nextVirtual = room.virtual_state ?? null;
+  if (nextVirtual) {
+    nextVirtual = {
+      ...nextVirtual,
+      revealedSeats: allFourBid
+        ? { 0: true, 1: true, 2: true, 3: true }
+        : { ...nextVirtual.revealedSeats, [params.seatIndex]: true },
+    };
+  }
+
   return saveRoom({
     ...room,
     current_bids: nextBids,
+    virtual_state: nextVirtual,
     status: allFourBid ? 'playing' : 'bidding',
   });
 }
@@ -531,7 +640,13 @@ export async function undoLastBid(roomCode: string): Promise<Room> {
   const room = await getRoomByCode(roomCode);
   if (!room) throw new Error('Room not found.');
   if (room.status !== 'bidding' && room.status !== 'playing') {
-    throw new Error('Can only undo bids during bidding or before trick entry.');
+    throw new Error('Can only undo bids during bidding or before cards are played.');
+  }
+  if (
+    room.virtual_state &&
+    (room.virtual_state.trickNumber > 1 || room.virtual_state.currentTrick.length > 0)
+  ) {
+    throw new Error('Cannot undo bids once cards have been played.');
   }
 
   const lastSeat = getLastPlacedBidSeat(room.dealer_seat, room.current_bids);
@@ -546,6 +661,143 @@ export async function undoLastBid(roomCode: string): Promise<Room> {
     status: 'bidding',
   });
 }
+
+// ==========================================
+// Virtual Card Play Actions
+// ==========================================
+
+export async function playVirtualCard(params: {
+  roomCode: string;
+  seatIndex: SeatIndex;
+  cardId: string;
+}): Promise<Room> {
+  const room = await getRoomByCode(params.roomCode);
+  if (!room || !room.virtual_state) throw new Error('Virtual deck is not active.');
+  if (room.status !== 'playing') throw new Error('Not currently playing a hand.');
+
+  const vs = room.virtual_state;
+  if (vs.trickComplete) return room;
+  if (vs.turnSeat !== params.seatIndex) {
+    throw new Error('Please wait for your turn to play.');
+  }
+
+  const hand = vs.hands[params.seatIndex] ?? [];
+  const chosen = hand.find((c) => c.id === params.cardId);
+  if (!chosen) throw new Error('Card not found in hand.');
+
+  const legal = getLegalCards(hand, vs.currentTrick, vs.spadesBroken);
+  if (!legal.some((c) => c.id === chosen.id)) {
+    throw new Error('That card is not a legal play right now.');
+  }
+
+  const nextHand = hand.filter((c) => c.id !== chosen.id);
+  const nextHands = { ...vs.hands, [params.seatIndex]: nextHand };
+  const nextTrick = [...vs.currentTrick, { seatIndex: params.seatIndex, card: chosen }];
+  const justBrokeSpades = !vs.spadesBroken && chosen.suit === 'spades';
+  const nextSpadesBroken = vs.spadesBroken || chosen.suit === 'spades';
+
+  if (nextTrick.length < 4) {
+    return saveRoom({
+      ...room,
+      virtual_state: {
+        ...vs,
+        hands: nextHands,
+        currentTrick: nextTrick,
+        spadesBroken: nextSpadesBroken,
+        spadesJustBroken: justBrokeSpades,
+        turnSeat: ((params.seatIndex + 1) % 4) as SeatIndex,
+      },
+    });
+  }
+
+  // 4th card completes the trick! Pause briefly so everyone sees all 4 cards & winner
+  const winnerSeat = determineTrickWinner(nextTrick);
+  const nextTricks = {
+    0: room.current_tricks[0] ?? 0,
+    1: room.current_tricks[1] ?? 0,
+    2: room.current_tricks[2] ?? 0,
+    3: room.current_tricks[3] ?? 0,
+    [winnerSeat]: (room.current_tricks[winnerSeat] ?? 0) + 1,
+  };
+
+  return saveRoom({
+    ...room,
+    current_tricks: nextTricks,
+    virtual_state: {
+      ...vs,
+      hands: nextHands,
+      currentTrick: nextTrick,
+      spadesBroken: nextSpadesBroken,
+      spadesJustBroken: justBrokeSpades,
+      trickComplete: true,
+      trickWinnerSeat: winnerSeat,
+      turnSeat: winnerSeat,
+    },
+  });
+}
+
+export async function collectCompletedTrick(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room || !room.virtual_state) return room!;
+  const vs = room.virtual_state;
+  if (!vs.trickComplete || vs.trickWinnerSeat === null) return room;
+
+  const winnerSeat = vs.trickWinnerSeat;
+
+  // Still tricks left in this hand
+  if (vs.trickNumber < 13) {
+    return saveRoom({
+      ...room,
+      virtual_state: {
+        ...vs,
+        trickNumber: vs.trickNumber + 1,
+        leadSeat: winnerSeat,
+        turnSeat: winnerSeat,
+        currentTrick: [],
+        trickComplete: false,
+        trickWinnerSeat: null,
+        spadesJustBroken: false,
+        lastTrick: {
+          trickNumber: vs.trickNumber,
+          cards: vs.currentTrick,
+          winnerSeat,
+        },
+      },
+    });
+  }
+
+  // Trick 13 done -> Score round automatically & deal next round (or finish game)!
+  const { roundRecord, winner } = scoreRound(room);
+  const nextRounds = [...room.rounds, roundRecord];
+
+  if (winner) {
+    return saveRoom({
+      ...room,
+      rounds: nextRounds,
+      status: 'finished',
+      winner,
+      current_bids: {},
+      current_tricks: {},
+      virtual_state: null,
+    });
+  }
+
+  const nextDealer = ((room.dealer_seat + 1) % 4) as SeatIndex;
+  return saveRoom({
+    ...room,
+    rounds: nextRounds,
+    status: 'bidding',
+    current_round: room.current_round + 1,
+    dealer_seat: nextDealer,
+    current_bids: {},
+    current_tricks: { 0: 0, 1: 0, 2: 0, 3: 0 },
+    virtual_state: dealVirtualState(nextDealer),
+  });
+}
+
+// ==========================================
+// Physical Scorekeeper Trick Actions
+// ==========================================
 
 export async function beginTrickEntry(roomCode: string): Promise<Room> {
   const room = await getRoomByCode(roomCode);
@@ -631,6 +883,21 @@ export async function undoLastRound(roomCode: string): Promise<Room> {
   const lastRound = room.rounds[room.rounds.length - 1];
   const remainingRounds = room.rounds.slice(0, -1);
 
+  if (room.rules.tableType === 'virtual') {
+    // Re-deal that round fresh in Virtual mode
+    return saveRoom({
+      ...room,
+      rounds: remainingRounds,
+      status: 'bidding',
+      current_round: lastRound.roundNumber,
+      dealer_seat: lastRound.dealerSeat,
+      current_bids: {},
+      current_tricks: { 0: 0, 1: 0, 2: 0, 3: 0 },
+      virtual_state: dealVirtualState(lastRound.dealerSeat),
+      winner: null,
+    });
+  }
+
   return saveRoom({
     ...room,
     rounds: remainingRounds,
@@ -659,6 +926,8 @@ export async function createRematch(
 
   const now = new Date().toISOString();
   const nextSeats = createRematchSeats(prevRoom.seats, swapPartners);
+  const nextDealer = ((prevRoom.dealer_seat + 1) % 4) as SeatIndex;
+  const isVirtual = prevRoom.rules.tableType === 'virtual';
 
   const newRoom: Room = {
     id: uuid(),
@@ -668,13 +937,14 @@ export async function createRematch(
     mode: prevRoom.mode,
     rules: { ...prevRoom.rules },
     status: 'bidding',
-    dealer_seat: ((prevRoom.dealer_seat + 1) % 4) as SeatIndex,
+    dealer_seat: nextDealer,
     current_round: 1,
     seats: nextSeats,
     current_bids: {},
-    current_tricks: {},
+    current_tricks: isVirtual ? { 0: 0, 1: 0, 2: 0, 3: 0 } : {},
     rounds: [],
     team_names: deriveTeamNames(nextSeats),
+    virtual_state: isVirtual ? dealVirtualState(nextDealer) : null,
     winner: null,
     rematch_room_code: null,
     created_at: now,
@@ -682,15 +952,17 @@ export async function createRematch(
   };
 
   if (isSupabaseConfigured && supabase) {
+    const { virtual_state: _ignored, ...dbInsert } = newRoom;
+    void _ignored;
     const { data, error } = await supabase
       .from('rooms')
-      .insert(newRoom)
+      .insert({ ...dbInsert, team_names: packTeamNames(newRoom) })
       .select()
       .single();
     if (error) throw new Error(error.message);
 
     await saveRoom({ ...prevRoom, rematch_room_code: code });
-    return data as Room;
+    return hydrateRoom(data as Room & { team_names?: RawDbTeamNames });
   }
 
   const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
@@ -729,7 +1001,7 @@ export function subscribeToRoom(
         },
         (payload) => {
           if (payload.new && typeof payload.new === 'object') {
-            onRoomUpdate(payload.new as Room);
+            onRoomUpdate(hydrateRoom(payload.new as Room & { team_names?: RawDbTeamNames }));
           }
         }
       )
