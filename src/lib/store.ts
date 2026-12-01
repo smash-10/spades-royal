@@ -1,0 +1,774 @@
+import type {
+  BidEntry,
+  GameMode,
+  GameNightSession,
+  Profile,
+  Room,
+  RoomRules,
+  SeatIndex,
+  SeatPlayer,
+} from '../types/spades';
+import { hashPin } from './avatars';
+import {
+  createRematchSeats,
+  deriveTeamNames,
+  getActiveBidderSeat,
+  getLastPlacedBidSeat,
+  getTotalTricksEntered,
+  scoreRound,
+} from './spadesEngine';
+import { isSupabaseConfigured, supabase } from './supabaseClient';
+
+const STORAGE_PROFILES = 'spades_royal_profiles_v1';
+const STORAGE_SESSIONS = 'spades_royal_sessions_v1';
+const STORAGE_ROOMS = 'spades_royal_rooms_v1';
+const STORAGE_ACTIVE_PROFILE = 'spades_royal_active_profile_id';
+const CHANNEL_NAME = 'spades_royal_live_sync_v1';
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function uuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function generateRoomCode(): string {
+  let code = '';
+  for (let i = 0; i < 4; i++) {
+    code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  }
+  return code;
+}
+
+function readLocal<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+let broadcastChannel: BroadcastChannel | null = null;
+const localListeners = new Set<() => void>();
+
+function getBroadcastChannel(): BroadcastChannel | null {
+  if (typeof BroadcastChannel === 'undefined') return null;
+  if (!broadcastChannel) {
+    broadcastChannel = new BroadcastChannel(CHANNEL_NAME);
+    broadcastChannel.onmessage = () => {
+      localListeners.forEach((fn) => fn());
+    };
+  }
+  return broadcastChannel;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (
+      e.key === STORAGE_ROOMS ||
+      e.key === STORAGE_PROFILES ||
+      e.key === STORAGE_SESSIONS
+    ) {
+      localListeners.forEach((fn) => fn());
+    }
+  });
+}
+
+function writeLocal<T>(key: string, value: T): void {
+  localStorage.setItem(key, JSON.stringify(value));
+  localListeners.forEach((fn) => fn());
+  getBroadcastChannel()?.postMessage({ key, ts: Date.now() });
+}
+
+export function getSavedProfileId(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_ACTIVE_PROFILE);
+  } catch {
+    return null;
+  }
+}
+
+export function setSavedProfileId(id: string | null): void {
+  try {
+    if (id) {
+      localStorage.setItem(STORAGE_ACTIVE_PROFILE, id);
+    } else {
+      localStorage.removeItem(STORAGE_ACTIVE_PROFILE);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+// ==========================================
+// Profiles
+// ==========================================
+
+export async function listProfiles(): Promise<Profile[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .order('created_at', { ascending: true });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Profile[];
+  }
+  return readLocal<Profile[]>(STORAGE_PROFILES, []);
+}
+
+export async function createProfile(
+  name: string,
+  avatar: string,
+  pin?: string
+): Promise<Profile> {
+  const cleanName = name.trim();
+  if (!cleanName) throw new Error('Please enter a display name.');
+  if (cleanName.length > 20) throw new Error('Name must be 20 characters or fewer.');
+
+  const existing = await listProfiles();
+  if (existing.some((p) => p.name.toLowerCase() === cleanName.toLowerCase())) {
+    throw new Error(`A player named "${cleanName}" already exists. Pick them from the roster!`);
+  }
+
+  const pinHash = pin && pin.trim().length > 0 ? await hashPin(pin) : null;
+  const profile: Profile = {
+    id: uuid(),
+    name: cleanName,
+    avatar,
+    pin_hash: pinHash,
+    created_at: new Date().toISOString(),
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .insert(profile)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data as Profile;
+  }
+
+  writeLocal(STORAGE_PROFILES, [...existing, profile]);
+  return profile;
+}
+
+export async function verifyProfilePin(profile: Profile, pin: string): Promise<boolean> {
+  if (!profile.pin_hash) return true;
+  const candidate = await hashPin(pin);
+  return candidate === profile.pin_hash;
+}
+
+// ==========================================
+// Sessions (Game Nights)
+// ==========================================
+
+export async function listSessions(): Promise<GameNightSession[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('sessions')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as GameNightSession[];
+  }
+  const sessions = readLocal<GameNightSession[]>(STORAGE_SESSIONS, []);
+  return [...sessions].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+}
+
+export async function createSession(title?: string): Promise<GameNightSession> {
+  const now = new Date();
+  const defaultTitle =
+    title?.trim() ||
+    `${now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} Spades Night`;
+
+  const session: GameNightSession = {
+    id: uuid(),
+    title: defaultTitle,
+    created_at: now.toISOString(),
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('sessions')
+      .insert(session)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data as GameNightSession;
+  }
+
+  const existing = readLocal<GameNightSession[]>(STORAGE_SESSIONS, []);
+  writeLocal(STORAGE_SESSIONS, [session, ...existing]);
+  return session;
+}
+
+// ==========================================
+// Rooms
+// ==========================================
+
+export async function listRooms(): Promise<Room[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('rooms')
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .limit(150);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Room[];
+  }
+  const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
+  return [...rooms].sort(
+    (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
+  );
+}
+
+export async function getRoomByCode(code: string): Promise<Room | null> {
+  const normalized = code.trim().toUpperCase();
+  if (!normalized) return null;
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('rooms')
+      .select('*')
+      .eq('code', normalized)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data as Room) ?? null;
+  }
+
+  const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
+  return rooms.find((r) => r.code === normalized) ?? null;
+}
+
+async function saveRoom(room: Room): Promise<Room> {
+  const updated: Room = { ...room, updated_at: new Date().toISOString() };
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('rooms')
+      .update({
+        status: updated.status,
+        dealer_seat: updated.dealer_seat,
+        current_round: updated.current_round,
+        seats: updated.seats,
+        current_bids: updated.current_bids,
+        current_tricks: updated.current_tricks,
+        rounds: updated.rounds,
+        team_names: updated.team_names,
+        winner: updated.winner,
+        rematch_room_code: updated.rematch_room_code,
+        rules: updated.rules,
+        mode: updated.mode,
+        updated_at: updated.updated_at,
+      })
+      .eq('id', updated.id)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data as Room;
+  }
+
+  const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
+  const next = rooms.map((r) => (r.id === updated.id ? updated : r));
+  writeLocal(STORAGE_ROOMS, next);
+  return updated;
+}
+
+export async function createRoom(params: {
+  hostProfile: Profile;
+  mode: GameMode;
+  rules: RoomRules;
+  sessionId?: string;
+  sessionTitle?: string;
+}): Promise<Room> {
+  let sessionId = params.sessionId;
+  if (!sessionId) {
+    const session = await createSession(params.sessionTitle);
+    sessionId = session.id;
+  }
+
+  let code = generateRoomCode();
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const clash = await getRoomByCode(code);
+    if (!clash) break;
+    code = generateRoomCode();
+  }
+
+  const now = new Date().toISOString();
+  const initialSeats: (SeatPlayer | null)[] = [
+    {
+      seatIndex: 0,
+      profileId: params.hostProfile.id,
+      name: params.hostProfile.name,
+      avatar: params.hostProfile.avatar,
+      joinedAt: now,
+    },
+    null,
+    null,
+    null,
+  ];
+
+  const room: Room = {
+    id: uuid(),
+    code,
+    session_id: sessionId,
+    host_profile_id: params.hostProfile.id,
+    mode: params.mode,
+    rules: { ...params.rules },
+    status: 'lobby',
+    dealer_seat: 0,
+    current_round: 1,
+    seats: initialSeats,
+    current_bids: {},
+    current_tricks: {},
+    rounds: [],
+    team_names: deriveTeamNames(initialSeats),
+    winner: null,
+    rematch_room_code: null,
+    created_at: now,
+    updated_at: now,
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('rooms')
+      .insert(room)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data as Room;
+  }
+
+  const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
+  writeLocal(STORAGE_ROOMS, [room, ...rooms]);
+  return room;
+}
+
+export async function claimSeat(
+  roomCode: string,
+  seatIndex: SeatIndex,
+  profile: Profile
+): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'lobby') {
+    throw new Error('Seating is locked once the game has started.');
+  }
+
+  const targetSeat = room.seats[seatIndex];
+  if (targetSeat && targetSeat.profileId !== profile.id) {
+    throw new Error(`Seat is already taken by ${targetSeat.name}.`);
+  }
+
+  const nextSeats = room.seats.map((s) =>
+    s && s.profileId === profile.id ? null : s
+  );
+  nextSeats[seatIndex] = {
+    seatIndex,
+    profileId: profile.id,
+    name: profile.name,
+    avatar: profile.avatar,
+    joinedAt: new Date().toISOString(),
+  };
+
+  return saveRoom({
+    ...room,
+    seats: nextSeats,
+    team_names: deriveTeamNames(nextSeats),
+  });
+}
+
+export async function vacateSeat(roomCode: string, seatIndex: SeatIndex): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'lobby') throw new Error('Cannot vacate seats after game starts.');
+
+  const nextSeats = [...room.seats];
+  nextSeats[seatIndex] = null;
+
+  return saveRoom({
+    ...room,
+    seats: nextSeats,
+    team_names: deriveTeamNames(nextSeats),
+  });
+}
+
+export async function rotateLobbyDealer(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'lobby') return room;
+  return saveRoom({
+    ...room,
+    dealer_seat: ((room.dealer_seat + 1) % 4) as SeatIndex,
+  });
+}
+
+export async function fillSamplePlayers(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'lobby') return room;
+
+  const sampleDefs = [
+    { name: 'Elena', avatar: 'diamond-ruby' },
+    { name: 'Marcus', avatar: 'crown-royal' },
+    { name: 'Devon', avatar: 'club-emerald' },
+    { name: 'Sora', avatar: 'knight-navy' },
+  ];
+
+  const existingProfiles = await listProfiles();
+  const takenIds = new Set(
+    room.seats.filter((s): s is SeatPlayer => Boolean(s)).map((s) => s.profileId)
+  );
+  const nextSeats = [...room.seats];
+
+  for (let i = 0; i < 4; i++) {
+    if (nextSeats[i]) continue;
+    let chosen: Profile | undefined;
+    for (const def of sampleDefs) {
+      let prof = existingProfiles.find(
+        (p) => p.name.toLowerCase() === def.name.toLowerCase()
+      );
+      if (!prof) {
+        prof = await createProfile(def.name, def.avatar);
+        existingProfiles.push(prof);
+      }
+      if (!takenIds.has(prof.id)) {
+        chosen = prof;
+        break;
+      }
+    }
+    if (chosen) {
+      takenIds.add(chosen.id);
+      nextSeats[i] = {
+        seatIndex: i as SeatIndex,
+        profileId: chosen.id,
+        name: chosen.name,
+        avatar: chosen.avatar,
+        joinedAt: new Date().toISOString(),
+      };
+    }
+  }
+
+  return saveRoom({
+    ...room,
+    seats: nextSeats,
+    team_names: deriveTeamNames(nextSeats),
+  });
+}
+
+export async function startGame(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.seats.some((s) => !s)) {
+    throw new Error('All 4 seats must be filled before starting.');
+  }
+
+  return saveRoom({
+    ...room,
+    status: 'bidding',
+    current_round: 1,
+    current_bids: {},
+    current_tricks: {},
+    team_names: deriveTeamNames(room.seats),
+  });
+}
+
+export async function submitBid(params: {
+  roomCode: string;
+  seatIndex: SeatIndex;
+  bid: number;
+  blindNil?: boolean;
+  isHostOverride?: boolean;
+}): Promise<Room> {
+  const room = await getRoomByCode(params.roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'bidding' && !(params.isHostOverride && room.status === 'playing')) {
+    throw new Error('Bidding is not open right now.');
+  }
+
+  const activeSeat = getActiveBidderSeat(room.dealer_seat, room.current_bids);
+  const alreadyBid = Boolean(room.current_bids[params.seatIndex]);
+
+  if (!params.isHostOverride && activeSeat !== params.seatIndex) {
+    throw new Error('Please wait for your turn to bid.');
+  }
+  if (!alreadyBid && activeSeat !== params.seatIndex) {
+    throw new Error('Bids must be entered in clockwise turn order.');
+  }
+
+  const bidEntry: BidEntry = {
+    bid: params.bid,
+    blindNil: params.bid === 0 ? Boolean(params.blindNil) : false,
+    placedAt: new Date().toISOString(),
+  };
+
+  const nextBids: Record<number, BidEntry> = {
+    ...room.current_bids,
+    [params.seatIndex]: bidEntry,
+  };
+
+  const allFourBid = [0, 1, 2, 3].every((s) => Boolean(nextBids[s]));
+
+  return saveRoom({
+    ...room,
+    current_bids: nextBids,
+    status: allFourBid ? 'playing' : 'bidding',
+  });
+}
+
+export async function undoLastBid(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'bidding' && room.status !== 'playing') {
+    throw new Error('Can only undo bids during bidding or before trick entry.');
+  }
+
+  const lastSeat = getLastPlacedBidSeat(room.dealer_seat, room.current_bids);
+  if (lastSeat === null) return room;
+
+  const nextBids = { ...room.current_bids };
+  delete nextBids[lastSeat];
+
+  return saveRoom({
+    ...room,
+    current_bids: nextBids,
+    status: 'bidding',
+  });
+}
+
+export async function beginTrickEntry(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'playing') return room;
+
+  return saveRoom({
+    ...room,
+    status: 'tricks',
+    current_tricks: {},
+  });
+}
+
+export async function submitTricks(params: {
+  roomCode: string;
+  seatIndex: SeatIndex;
+  tricks: number;
+}): Promise<Room> {
+  const room = await getRoomByCode(params.roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'tricks') {
+    throw new Error('Trick entry is not active yet.');
+  }
+  if (params.tricks < 0 || params.tricks > 13) {
+    throw new Error('Tricks must be between 0 and 13.');
+  }
+
+  return saveRoom({
+    ...room,
+    current_tricks: {
+      ...room.current_tricks,
+      [params.seatIndex]: params.tricks,
+    },
+  });
+}
+
+export async function scoreCurrentRound(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status !== 'tricks') {
+    throw new Error('Cannot score until tricks are entered.');
+  }
+
+  const check = getTotalTricksEntered(room.current_tricks);
+  if (!check.isValid) {
+    throw new Error(
+      `All 4 players must enter tricks and total must equal 13 (currently ${check.sum}).`
+    );
+  }
+
+  const { roundRecord, winner } = scoreRound(room);
+  const nextRounds = [...room.rounds, roundRecord];
+
+  if (winner) {
+    return saveRoom({
+      ...room,
+      rounds: nextRounds,
+      status: 'finished',
+      winner,
+      current_bids: {},
+      current_tricks: {},
+    });
+  }
+
+  return saveRoom({
+    ...room,
+    rounds: nextRounds,
+    status: 'bidding',
+    current_round: room.current_round + 1,
+    dealer_seat: ((room.dealer_seat + 1) % 4) as SeatIndex,
+    current_bids: {},
+    current_tricks: {},
+  });
+}
+
+export async function undoLastRound(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.rounds.length === 0) {
+    throw new Error('No completed rounds to undo.');
+  }
+
+  const lastRound = room.rounds[room.rounds.length - 1];
+  const remainingRounds = room.rounds.slice(0, -1);
+
+  return saveRoom({
+    ...room,
+    rounds: remainingRounds,
+    status: 'tricks',
+    current_round: lastRound.roundNumber,
+    dealer_seat: lastRound.dealerSeat,
+    current_bids: { ...lastRound.bids },
+    current_tricks: { ...lastRound.tricks },
+    winner: null,
+  });
+}
+
+export async function createRematch(
+  roomCode: string,
+  swapPartners: boolean
+): Promise<Room> {
+  const prevRoom = await getRoomByCode(roomCode);
+  if (!prevRoom) throw new Error('Room not found.');
+
+  let code = generateRoomCode();
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const clash = await getRoomByCode(code);
+    if (!clash) break;
+    code = generateRoomCode();
+  }
+
+  const now = new Date().toISOString();
+  const nextSeats = createRematchSeats(prevRoom.seats, swapPartners);
+
+  const newRoom: Room = {
+    id: uuid(),
+    code,
+    session_id: prevRoom.session_id,
+    host_profile_id: prevRoom.host_profile_id,
+    mode: prevRoom.mode,
+    rules: { ...prevRoom.rules },
+    status: 'bidding',
+    dealer_seat: ((prevRoom.dealer_seat + 1) % 4) as SeatIndex,
+    current_round: 1,
+    seats: nextSeats,
+    current_bids: {},
+    current_tricks: {},
+    rounds: [],
+    team_names: deriveTeamNames(nextSeats),
+    winner: null,
+    rematch_room_code: null,
+    created_at: now,
+    updated_at: now,
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('rooms')
+      .insert(newRoom)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+
+    await saveRoom({ ...prevRoom, rematch_room_code: code });
+    return data as Room;
+  }
+
+  const rooms = readLocal<Room[]>(STORAGE_ROOMS, []);
+  const updatedPrev: Room = {
+    ...prevRoom,
+    rematch_room_code: code,
+    updated_at: now,
+  };
+  writeLocal(
+    STORAGE_ROOMS,
+    [newRoom, ...rooms.map((r) => (r.id === prevRoom.id ? updatedPrev : r))]
+  );
+  return newRoom;
+}
+
+// ==========================================
+// Realtime Subscriptions
+// ==========================================
+
+export function subscribeToRoom(
+  roomCode: string,
+  onRoomUpdate: (room: Room) => void
+): () => void {
+  const normalized = roomCode.trim().toUpperCase();
+
+  if (isSupabaseConfigured && supabase) {
+    const channel = supabase
+      .channel(`room:${normalized}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'rooms',
+          filter: `code=eq.${normalized}`,
+        },
+        (payload) => {
+          if (payload.new && typeof payload.new === 'object') {
+            onRoomUpdate(payload.new as Room);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase?.removeChannel(channel);
+    };
+  }
+
+  getBroadcastChannel();
+  const listener = () => {
+    getRoomByCode(normalized).then((r) => {
+      if (r) onRoomUpdate(r);
+    });
+  };
+  localListeners.add(listener);
+  return () => {
+    localListeners.delete(listener);
+  };
+}
+
+export function subscribeToGlobal(onChange: () => void): () => void {
+  if (isSupabaseConfigured && supabase) {
+    const channel = supabase
+      .channel('spades-global')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions' }, onChange)
+      .subscribe();
+
+    return () => {
+      supabase?.removeChannel(channel);
+    };
+  }
+
+  getBroadcastChannel();
+  localListeners.add(onChange);
+  return () => {
+    localListeners.delete(onChange);
+  };
+}
