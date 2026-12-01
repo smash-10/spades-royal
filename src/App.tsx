@@ -260,7 +260,7 @@ export function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${activeRoom && currentProfile ? 'in-table' : ''}`}>
       {/* Persistent Casino Top Bar */}
       <header className="top-nav">
         <button
@@ -348,6 +348,8 @@ export function App() {
           allRooms={rooms}
           profiles={profiles}
           currentProfile={currentProfile}
+          muted={muted}
+          onToggleMute={toggleMute}
           onExitTable={handleExitTable}
           onOpenRoomCode={handleOpenRoom}
           onSwitchLocalProfile={!isSupabaseConfigured ? handleSwitchLocalProfile : undefined}

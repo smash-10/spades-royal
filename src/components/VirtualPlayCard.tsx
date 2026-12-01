@@ -22,10 +22,7 @@ export function VirtualPlayCard({
 }: VirtualPlayCardProps) {
   if (faceDown) {
     return (
-      <div
-        className={`vcard vcard-${size} vcard-back`}
-        aria-label="Face-down card"
-      >
+      <div className={`vcard vcard-${size} vcard-back`} aria-label="Face-down card">
         <div className="vcard-back-inner">♠</div>
       </div>
     );
@@ -55,7 +52,7 @@ export function VirtualPlayCard({
         )}
       </span>
 
-      <span className="vcard-corner bottom">
+      <span className="vcard-corner bottom" aria-hidden="true">
         <strong>{rankStr}</strong>
         <span>{symbol}</span>
       </span>

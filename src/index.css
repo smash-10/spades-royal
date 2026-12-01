@@ -2526,3 +2526,533 @@ button:disabled {
   color: var(--gold-bright);
   font-size: 1.15rem;
 }
+
+/* ==========================================
+   HIGH-CONTRAST CARD LEGIBILITY & LANDSCAPE HELPERS
+   ========================================== */
+
+.landscape-inline-scores,
+.landscape-only-mute,
+.landscape-my-status {
+  display: none;
+}
+
+.dock-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hand-turn-hint {
+  font-size: 0.84rem;
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+
+/* Crisp high-contrast card faces across all screens */
+.vcard {
+  background: linear-gradient(165deg, #ffffff 0%, #fffdf7 70%, #f0e6d2 100%);
+}
+
+.vcard.red {
+  color: #c91d2b;
+}
+
+.vcard.black {
+  color: #111316;
+}
+
+.vcard-corner {
+  font-size: 0.9rem;
+  gap: 1px;
+}
+
+.vcard-corner strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.vcard-corner span {
+  font-size: 0.82rem;
+}
+
+/* ==========================================
+   MOBILE LANDSCAPE OPTIMIZATION
+   (Phones held sideways: wide & short viewports)
+   ========================================== */
+
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Safe-area awareness for camera notches & gesture bars */
+  .top-nav {
+    padding: 6px max(14px, env(safe-area-inset-right)) 6px max(14px, env(safe-area-inset-left));
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  /* Home Hub in Landscape: compact hero + 2-column grid */
+  .hub-container {
+    padding: 12px max(16px, env(safe-area-inset-right)) 28px max(16px, env(safe-area-inset-left));
+    gap: 12px;
+  }
+
+  .vip-hero-banner {
+    min-height: 148px;
+    border-radius: 18px;
+  }
+
+  .vip-hero-content {
+    padding: 16px 22px;
+  }
+
+  .vip-hero-content h1 {
+    font-size: 1.85rem;
+  }
+
+  .vip-hero-content p {
+    font-size: 0.88rem;
+    margin-top: 6px;
+  }
+
+  .vip-hero-stats {
+    margin-top: 10px;
+  }
+
+  .hub-grid {
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 14px;
+  }
+
+  /* Active Table Cockpit: hide duplicate top nav bar for maximum card room */
+  .app-shell.in-table .top-nav {
+    display: none;
+  }
+
+  .table-page {
+    max-width: 100%;
+    min-height: 100dvh;
+    padding: 6px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+
+  /* Single-line uncluttered HUD + Inline Scoreboard */
+  .table-hud {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: 14px;
+    background: rgba(14, 9, 6, 0.88);
+    border: 1px solid var(--border-gold);
+  }
+
+  .table-hud .btn-sm {
+    padding: 6px 10px;
+    font-size: 0.82rem;
+  }
+
+  .room-invite-pill {
+    padding: 5px 10px;
+    font-size: 0.84rem;
+  }
+
+  .round-badge {
+    padding: 5px 9px;
+    font-size: 0.8rem;
+  }
+
+  .landscape-only-mute {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+  }
+
+  .landscape-inline-scores {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(244, 214, 132, 0.28);
+  }
+
+  .lis-team {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .lis-score {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--ivory);
+  }
+
+  .lis-team.gold .lis-score {
+    color: var(--gold-light);
+  }
+
+  .lis-bags {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .lis-sep {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .lis-solo {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+  }
+
+  .lis-solo strong {
+    color: var(--gold-light);
+    font-size: 0.92rem;
+  }
+
+  /* Hide tall portrait scoreboard marquee in landscape */
+  .scoreboard-marquee,
+  .scoreboard-ribbon {
+    display: none;
+  }
+
+  /* Sleek Stadium Felt Frame without visual noise */
+  .felt-arena-frame {
+    border-radius: 22px;
+    padding: 7px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .felt-arena-frame::after,
+  .rail-brass-stud,
+  .mini-card-fan {
+    display: none;
+  }
+
+  .felt-arena {
+    flex: 1;
+    min-height: 184px;
+    border-radius: 16px;
+    padding: 8px 12px;
+    grid-template-columns: 166px 1fr 166px;
+    gap: 6px;
+  }
+
+  .felt-arena::before {
+    inset: 10px;
+  }
+
+  /* Remove background crest clutter behind played cards in virtual play */
+  .mode-virtual.phase-playing .felt-crest-art {
+    opacity: 0.07;
+  }
+
+  /* Clean Horizontal Seat Pods — Readable Fonts, Low Vertical Footprint */
+  .seat-pod {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 5px 7px;
+    padding: 6px 10px;
+    min-width: 0;
+    max-width: 160px;
+    background: rgba(8, 15, 11, 0.76);
+    border: 1px solid rgba(244, 214, 132, 0.26);
+    border-radius: 16px;
+  }
+
+  .seat-pod.seat-slot-top {
+    flex-wrap: nowrap;
+    max-width: none;
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+
+  .seat-pod.empty {
+    flex-direction: row;
+    padding: 6px 12px;
+    border-radius: 14px;
+  }
+
+  .seat-pod.active-turn {
+    border-color: var(--gold-light);
+    background: rgba(34, 26, 9, 0.88);
+  }
+
+  .seat-role-hint {
+    display: none;
+  }
+
+  .seat-role-hint.turn-tag {
+    display: inline-block;
+    font-size: 0.68rem;
+    padding: 2px 7px;
+  }
+
+  .seat-avatar-wrap .avatar-badge-outer {
+    width: 32px !important;
+    height: 32px !important;
+    padding: 2px !important;
+  }
+
+  .seat-avatar-wrap .avatar-badge-inner {
+    font-size: 0.95rem !important;
+  }
+
+  .dealer-chip {
+    width: 19px;
+    height: 19px;
+    font-size: 0.66rem;
+    top: -4px;
+    right: -5px;
+  }
+
+  .host-crown-dot {
+    display: none;
+  }
+
+  .seat-name-plate {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    font-size: 0.86rem;
+    max-width: 96px;
+  }
+
+  .seat-chips-row {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .bid-card-chip,
+  .tricks-chip {
+    font-size: 0.78rem;
+    padding: 3px 8px;
+  }
+
+  /* In Virtual Playing mode, your Bid/Won moves to Hand Dock header -> frees 45px for BIG played cards! */
+  .mode-virtual.phase-playing .seat-slot-bottom {
+    display: none;
+  }
+
+  .mode-virtual.phase-playing .felt-arena {
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'top top top'
+      'left center right';
+  }
+
+  .landscape-my-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Spacious Horizontal Diamond for 4 Played Cards (ZERO overlapping ranks!) */
+  .virtual-trick-arena {
+    gap: 4px;
+  }
+
+  .virtual-trick-meta {
+    font-size: 0.8rem;
+    padding: 3px 12px;
+  }
+
+  .virtual-trick-cross {
+    width: 286px;
+    height: 108px;
+  }
+
+  .vtrick-slot.empty {
+    width: 56px;
+    height: 78px;
+  }
+
+  .vtrick-slot.slot-left {
+    left: 4px;
+    top: 50%;
+    transform: translateY(-50%) rotate(-4deg);
+  }
+
+  .vtrick-slot.slot-top {
+    top: 2px;
+    left: 36%;
+    transform: translateX(-50%) rotate(-2deg);
+  }
+
+  .vtrick-slot.slot-bottom {
+    bottom: 2px;
+    left: 64%;
+    transform: translateX(-50%) rotate(2deg);
+  }
+
+  .vtrick-slot.slot-right {
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%) rotate(4deg);
+  }
+
+  .vcard-table {
+    width: 58px;
+    height: 82px;
+    border-radius: 9px;
+  }
+
+  .trick-turn-pill,
+  .trick-winner-pill {
+    font-size: 0.82rem;
+    padding: 4px 12px;
+  }
+
+  /* Full-Width Single-Row High-Visibility Hand Dock */
+  .virtual-hand-dock {
+    padding: 6px 10px 8px;
+    border-radius: 16px;
+  }
+
+  .virtual-hand-dock .dock-header {
+    margin-bottom: 5px;
+    min-height: 28px;
+  }
+
+  .virtual-hand-dock .dock-title {
+    font-size: 0.9rem !important;
+  }
+
+  .virtual-hand-fan {
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 5px;
+    padding: 8px 4px 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .virtual-hand-fan::-webkit-scrollbar {
+    display: none;
+  }
+
+  .virtual-hand-fan.dense {
+    gap: 0;
+  }
+
+  .virtual-hand-fan.dense .vcard-hand + .vcard-hand {
+    margin-left: clamp(-14px, -1.1vw, -3px);
+  }
+
+  .vcard-hand {
+    width: clamp(54px, 7.6vw, 66px);
+    height: clamp(78px, 21vh, 92px);
+    border-radius: 9px;
+  }
+
+  .vcard-hand .vcard-corner.top {
+    top: 4px;
+    left: 5px;
+  }
+
+  .vcard-hand .vcard-corner strong {
+    font-size: 0.98rem;
+  }
+
+  .vcard-hand .vcard-corner span {
+    font-size: 0.86rem;
+  }
+
+  /* Hide bottom-right corner on hand cards in dense landscape so faces look super clean & uncluttered */
+  .vcard-hand .vcard-corner.bottom {
+    display: none;
+  }
+
+  .vcard-hand .vcard-center {
+    font-size: 1.7rem;
+    transform: translateY(6px);
+  }
+
+  .vcard-hand .vcard-center.ace-spade {
+    font-size: 2.05rem;
+  }
+
+  .vcard-hand.selected {
+    transform: translateY(-13px) scale(1.05) !important;
+  }
+
+  /* Compact, Large-Font Action Dock (Bids & Physical Tricks) in Landscape */
+  .action-dock {
+    padding: 10px 12px;
+    border-radius: 16px;
+  }
+
+  .action-dock .dock-header {
+    margin-bottom: 8px;
+  }
+
+  .nil-row {
+    margin-bottom: 8px;
+  }
+
+  .nil-btn {
+    padding: 9px 12px;
+    font-size: 0.9rem;
+  }
+
+  .number-pad-grid {
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+
+  @media (min-width: 760px) {
+    .number-pad-grid {
+      grid-template-columns: repeat(13, 1fr);
+      gap: 5px;
+    }
+
+    .mode-physical.phase-tricks .number-pad-grid {
+      grid-template-columns: repeat(14, 1fr);
+    }
+  }
+
+  .card-num-btn {
+    height: 46px;
+    border-radius: 8px;
+  }
+
+  .cnb-val {
+    font-size: 1.05rem;
+  }
+
+  .cnb-pip.bottom {
+    display: none;
+  }
+
+  /* Center card pills in lobby/bidding stay crisp & compact */
+  .center-pill-card {
+    padding: 10px 14px;
+    border-radius: 16px;
+  }
+
+  .center-headline {
+    font-size: 1rem;
+  }
+
+  .center-sub {
+    font-size: 0.82rem;
+  }
+
+  .host-bar {
+    padding: 6px 12px;
+  }
+}

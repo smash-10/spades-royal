@@ -18,6 +18,8 @@ import {
   Trophy,
   UserPlus,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -87,6 +89,8 @@ interface TableViewProps {
   allRooms: Room[];
   profiles: Profile[];
   currentProfile: Profile;
+  muted?: boolean;
+  onToggleMute?: () => void;
   onExitTable: () => void;
   onOpenRoomCode: (code: string) => void;
   onSwitchLocalProfile?: (profileId: string) => void;
@@ -168,6 +172,8 @@ export function TableView({
   allRooms,
   profiles,
   currentProfile,
+  muted,
+  onToggleMute,
   onExitTable,
   onOpenRoomCode,
   onSwitchLocalProfile,
@@ -597,8 +603,16 @@ export function TableView({
     return map;
   }, [vs, visualSeats]);
 
+  const hasActiveDock = Boolean(
+    targetBidSeat !== null ||
+      (room.status === 'bidding' && activeBidderSeat !== null) ||
+      (!isVirtual && room.status === 'tricks' && activeTrickSeat !== null)
+  );
+
   return (
-    <div className="table-page">
+    <div
+      className={`table-page ${isVirtual ? 'mode-virtual' : 'mode-physical'} phase-${room.status} ${hasActiveDock ? 'has-dock' : ''}`}
+    >
       <CelebrationBurst activeKey={burst?.key ?? null} intensity={burst?.intensity} />
 
       {/* Animated Casino Event Banners */}
@@ -647,6 +661,31 @@ export function TableView({
           </span>
         </div>
 
+        {/* Clean Single-Line Scoreboard visible ONLY on Mobile Landscape */}
+        <div className="landscape-inline-scores tabular">
+          {room.mode === 'partners' ? (
+            <>
+              <span className="lis-team gold">
+                <span className="team-gem gold" />
+                <span className="lis-score">{scores.A ?? 0}</span>
+                <span className="lis-bags">{bags.A ?? 0}b</span>
+              </span>
+              <span className="lis-sep">vs</span>
+              <span className="lis-team ivory">
+                <span className="team-gem ivory" />
+                <span className="lis-score">{scores.B ?? 0}</span>
+                <span className="lis-bags">{bags.B ?? 0}b</span>
+              </span>
+            </>
+          ) : (
+            [0, 1, 2, 3].map((s) => (
+              <span key={s} className="lis-solo">
+                {(room.seats[s]?.name ?? 'P').slice(0, 4)} <strong>{scores[String(s)] ?? 0}</strong>
+              </span>
+            ))
+          )}
+        </div>
+
         <div className="table-hud-right">
           {isVirtual && vs?.lastTrick && (
             <button
@@ -654,7 +693,7 @@ export function TableView({
               className="btn btn-surface btn-sm"
               onClick={() => setShowLastTrick(true)}
             >
-              <History size={14} /> Last Trick
+              <History size={14} /> Last
             </button>
           )}
           <button
@@ -662,8 +701,18 @@ export function TableView({
             className="btn btn-surface btn-sm"
             onClick={() => setShowScorecard(true)}
           >
-            <ClipboardList size={15} /> Scorecard
+            <ClipboardList size={15} /> Scores
           </button>
+          {onToggleMute && (
+            <button
+              type="button"
+              className="icon-btn landscape-only-mute"
+              onClick={onToggleMute}
+              aria-label={muted ? 'Unmute Sound' : 'Mute Sound'}
+            >
+              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+          )}
         </div>
       </div>
 
@@ -1085,10 +1134,35 @@ export function TableView({
         (room.status === 'bidding' || room.status === 'playing') &&
         myHand.length > 0 && (
           <div className="virtual-hand-dock">
-            <div className="dock-header" style={{ marginBottom: 10 }}>
-              <div className="dock-title" style={{ fontSize: '0.94rem' }}>
-                <span className="dock-suit-emblem">♠</span>
-                Your Hand ({myHand.length})
+            <div className="dock-header">
+              <div className="dock-title-group">
+                <div className="dock-title" style={{ fontSize: '0.94rem' }}>
+                  <span className="dock-suit-emblem">♠</span>
+                  <span>Your Hand ({myHand.length})</span>
+                </div>
+
+                {mySeatIndex !== null && (room.current_bids[mySeatIndex] || typeof room.current_tricks[mySeatIndex] === 'number') && (
+                  <div className="landscape-my-status tabular">
+                    {room.current_bids[mySeatIndex] && (
+                      <span
+                        className={`bid-card-chip ${
+                          room.current_bids[mySeatIndex].bid === 0
+                            ? room.current_bids[mySeatIndex].blindNil
+                              ? 'blind'
+                              : 'nil'
+                            : ''
+                        }`}
+                      >
+                        {room.current_bids[mySeatIndex].bid === 0
+                          ? formatBidLabel(room.current_bids[mySeatIndex])
+                          : `Bid ${room.current_bids[mySeatIndex].bid}`}
+                      </span>
+                    )}
+                    {room.status === 'playing' && typeof room.current_tricks[mySeatIndex] === 'number' && (
+                      <span className="tricks-chip">Won {room.current_tricks[mySeatIndex]}</span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {room.status === 'bidding' && !virtualHandRevealed && (
@@ -1118,13 +1192,14 @@ export function TableView({
               )}
 
               {isMyVirtualPlayTurn && !selectedCardObj && (
-                <span style={{ fontSize: '0.78rem', color: 'var(--gold-bright)', fontWeight: 700 }}>
-                  Tap a card to select, tap again to play
-                </span>
+                <span className="hand-turn-hint">Tap card to select · tap again to play</span>
               )}
             </div>
 
-            <div className="virtual-hand-fan">
+            <div
+              className={`virtual-hand-fan ${myHand.length >= 10 ? 'dense' : ''}`}
+              style={{ '--hand-count': myHand.length } as React.CSSProperties}
+            >
               {myHand.map((card) => {
                 const faceDown = room.status === 'bidding' && !virtualHandRevealed;
                 const legal =
