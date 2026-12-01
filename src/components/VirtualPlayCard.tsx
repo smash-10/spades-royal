@@ -7,7 +7,9 @@ interface VirtualPlayCardProps {
   faceDown?: boolean;
   legal?: boolean;
   selected?: boolean;
+  queued?: boolean;
   winner?: boolean;
+  style?: React.CSSProperties;
   onClick?: () => void;
 }
 
@@ -17,12 +19,14 @@ export function VirtualPlayCard({
   faceDown = false,
   legal = true,
   selected = false,
+  queued = false,
   winner = false,
+  style,
   onClick,
 }: VirtualPlayCardProps) {
   if (faceDown) {
     return (
-      <div className={`vcard vcard-${size} vcard-back`} aria-label="Face-down card">
+      <div className={`vcard vcard-${size} vcard-back`} style={style} aria-label="Face-down card">
         <div className="vcard-back-inner">♠</div>
       </div>
     );
@@ -36,6 +40,8 @@ export function VirtualPlayCard({
 
   const content = (
     <>
+      {queued && <span className="vcard-auto-tag">AUTO</span>}
+
       <span className="vcard-corner top">
         <strong>{rankStr}</strong>
         <span>{symbol}</span>
@@ -44,7 +50,7 @@ export function VirtualPlayCard({
       <span className={`vcard-center ${isAceSpade ? 'ace-spade' : ''} ${isCourt ? 'court' : ''}`}>
         {isCourt ? (
           <span className="vcard-court-emblem">
-            <span className="vcard-court-rank">{rankStr}</span>
+            <span className="vcard-court-crown">{card.rank === 13 ? '♚' : card.rank === 12 ? '♛' : '♞'}</span>
             <span className="vcard-court-suit">{symbol}</span>
           </span>
         ) : (
@@ -66,6 +72,7 @@ export function VirtualPlayCard({
     isAceSpade ? 'ace-spade-card' : '',
     legal ? 'legal' : 'illegal',
     selected ? 'selected' : '',
+    queued ? 'queued' : '',
     winner ? 'winner' : '',
   ]
     .filter(Boolean)
@@ -76,9 +83,9 @@ export function VirtualPlayCard({
       <button
         type="button"
         className={cls}
-        disabled={!legal}
+        style={style}
         onClick={onClick}
-        aria-label={`${rankStr} of ${card.suit}`}
+        aria-label={`${rankStr} of ${card.suit}${queued ? ' (queued to auto-play)' : ''}`}
       >
         {content}
       </button>
@@ -86,7 +93,7 @@ export function VirtualPlayCard({
   }
 
   return (
-    <div className={cls} aria-label={`${rankStr} of ${card.suit}`}>
+    <div className={cls} style={style} aria-label={`${rankStr} of ${card.suit}`}>
       {content}
     </div>
   );

@@ -3076,3 +3076,859 @@ button:disabled {
     display: none;
   }
 }
+
+/* ==========================================
+   SPADES PLUS FULL-BLEED VIRTUAL PLAY ARENA
+   (Matches classic Spades Plus table proportions & giant cards)
+   ========================================== */
+
+.sp-table-shell {
+  position: relative;
+  width: 100%;
+  height: calc(100dvh - 58px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, #27150a 0%, #140a04 100%);
+  user-select: none;
+}
+
+/* Top Wood Rail Bar */
+.sp-top-bar {
+  position: relative;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  padding: 6px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  height: 54px;
+  flex-shrink: 0;
+}
+
+.sp-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-top-center {
+  display: flex;
+  justify-content: center;
+  position: relative;
+  z-index: 25;
+}
+
+.sp-top-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.sp-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #2b6cb0 0%, #1a4778 100%);
+  border: 1.5px solid rgba(164, 212, 255, 0.55);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.84rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.sp-ctrl-btn.gold {
+  background: linear-gradient(180deg, #f3d277 0%, #b98924 100%);
+  border-color: #fff2be;
+  color: #1e1202;
+}
+
+.sp-code-txt {
+  font-family: var(--font-display);
+  letter-spacing: 0.14em;
+  font-weight: 800;
+}
+
+.sp-ctrl-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #275e9b 0%, #173d68 100%);
+  border: 1.5px solid rgba(164, 212, 255, 0.45);
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* Classic Spades Plus Dual Score & Bags Widget */
+.sp-score-widget {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(16, 30, 48, 0.94), rgba(8, 16, 28, 0.96));
+  border: 1.5px solid rgba(154, 198, 238, 0.42);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.sp-sw-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+}
+
+.sp-sw-bags {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #f5d883;
+}
+
+.sp-sw-pts {
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.sp-sw-col.mine .sp-sw-pts {
+  color: #ff6b81;
+}
+
+.sp-sw-col.opp .sp-sw-pts {
+  color: #6ec2ff;
+}
+
+.sp-sw-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.sp-sw-solo {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--gold-light);
+}
+
+/* Main Padded Rail & Bright Lush Felt */
+.sp-table-rail {
+  flex: 1;
+  min-height: 0;
+  padding: 6px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  display: flex;
+}
+
+.sp-felt {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 32px 32px 0 0;
+  background:
+    radial-gradient(ellipse 78% 68% at 50% 42%, #20a64b 0%, #117733 56%, #07431d 100%);
+  border: 6px solid #1c1008;
+  border-bottom: none;
+  outline: 2px solid rgba(235, 198, 108, 0.48);
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 2px rgba(244, 214, 132, 0.28);
+  overflow: hidden;
+}
+
+[data-felt='navy'] .sp-felt {
+  background: radial-gradient(ellipse 78% 68% at 50% 42%, #2266b0 0%, #123e70 56%, #071e3a 100%);
+}
+
+[data-felt='crimson'] .sp-felt {
+  background: radial-gradient(ellipse 78% 68% at 50% 42%, #a62641 0%, #691426 56%, #310710 100%);
+}
+
+/* Top-Left Goal / Trick Plaque (matches "Final Pts: -250 / 100") */
+.sp-goal-plaque {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgba(6, 20, 11, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.sp-broken-on {
+  color: var(--gold-light);
+  font-weight: 800;
+}
+
+.sp-floating-error,
+.sp-floating-notice {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  background: rgba(145, 22, 32, 0.94);
+  border: 1px solid #ff9fa7;
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+
+.sp-floating-notice {
+  background: rgba(34, 24, 6, 0.95);
+  border-color: var(--gold-light);
+  color: var(--gold-light);
+}
+
+/* Opponent & Partner Avatar Medallions + Clean Won/Bid Pills */
+.sp-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  z-index: 15;
+}
+
+.sp-player-top {
+  margin-top: -2px;
+}
+
+.sp-player-left {
+  position: absolute;
+  left: 14px;
+  top: 32%;
+  transform: translateY(-50%);
+}
+
+.sp-player-right {
+  position: absolute;
+  right: 14px;
+  top: 32%;
+  transform: translateY(-50%);
+}
+
+.sp-avatar-ring {
+  position: relative;
+  border-radius: 50%;
+  padding: 3px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.sp-avatar-ring.team-mine {
+  background: linear-gradient(145deg, #ff5f7e, #a51636);
+}
+
+.sp-avatar-ring.team-opp {
+  background: linear-gradient(145deg, #5cb8ff, #17549c);
+}
+
+.sp-avatar-ring.turn-glow,
+.sp-me-ring.turn-glow {
+  box-shadow: 0 0 0 4px #66ff88, 0 0 26px rgba(102, 255, 136, 0.85);
+  animation: spTurnPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes spTurnPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px #66ff88, 0 0 18px rgba(102, 255, 136, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 6px #9effb3, 0 0 30px rgba(102, 255, 136, 0.95);
+  }
+}
+
+.sp-dealer-puck {
+  position: absolute;
+  bottom: -2px;
+  right: -4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffffff, #dfd4bd);
+  color: #16120b;
+  border: 2px solid #222;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sp-won-bid-pill {
+  margin-top: -8px;
+  z-index: 2;
+  min-width: 58px;
+  padding: 2px 12px;
+  border-radius: 9px;
+  text-align: center;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.48);
+}
+
+.sp-won-bid-pill.team-mine {
+  background: linear-gradient(180deg, #e82c58 0%, #9b0f31 100%);
+}
+
+.sp-won-bid-pill.team-opp {
+  background: linear-gradient(180deg, #257be0 0%, #104991 100%);
+}
+
+.sp-player-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Center Played Cards Stage — BIG Tilted Spades Plus Cards */
+.sp-center-stage {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 12;
+  pointer-events: auto;
+}
+
+.sp-played-cluster {
+  position: relative;
+  width: 280px;
+  height: 150px;
+}
+
+.sp-played-card {
+  position: absolute;
+}
+
+.sp-played-card.sp-slot-left {
+  left: 16px;
+  top: 26px;
+  transform: rotate(-14deg);
+  z-index: 2;
+}
+
+.sp-played-card.sp-slot-top {
+  left: 50%;
+  top: 2px;
+  transform: translateX(-50%) rotate(-3deg);
+  z-index: 3;
+}
+
+.sp-played-card.sp-slot-right {
+  right: 16px;
+  top: 24px;
+  transform: rotate(13deg);
+  z-index: 4;
+}
+
+.sp-played-card.sp-slot-bottom {
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%) rotate(3deg);
+  z-index: 5;
+}
+
+.sp-status-chip-wrap {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sp-turn-prompt {
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: rgba(5, 18, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+}
+
+.sp-turn-prompt.your-turn {
+  background: rgba(28, 22, 4, 0.86);
+  border-color: var(--gold-light);
+  color: var(--gold-light);
+}
+
+.sp-turn-prompt.queued {
+  background: linear-gradient(90deg, rgba(216, 172, 67, 0.92), rgba(245, 218, 136, 0.96));
+  border-color: #ffffff;
+  color: #1f1202;
+  font-weight: 800;
+}
+
+/* ==========================================
+   GIANT FULL-WIDTH BOTTOM FANNED HAND
+   (Directly over the green felt — NO dark container!)
+   ========================================== */
+
+.sp-hand-area {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 18;
+  display: flex;
+  justify-content: center;
+  padding: 0 8px 6px;
+  pointer-events: none;
+}
+
+.sp-hand-fan {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 1040px;
+  pointer-events: auto;
+}
+
+.sp-bidding-hand-strip {
+  padding: 8px 6px 4px;
+  overflow: visible;
+}
+
+/* Bottom-Center Self Won/Bid Anchor (Matches Spades Plus 0/9 bottom anchor) */
+.sp-me-anchor {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.sp-me-anchor .sp-won-bid-pill {
+  margin-top: 0;
+  font-size: 0.96rem;
+  padding: 3px 14px;
+}
+
+.sp-me-dealer {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffffff, #dcd0b8);
+  color: #15120d;
+  border: 2px solid #222;
+  font-size: 0.78rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+
+.sp-me-ring {
+  border-radius: 50%;
+  padding: 2px;
+  background: linear-gradient(145deg, #ff5f7e, #a51636);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* ==========================================
+   OVERSIZED, ULTRA-READABLE PLAYING CARDS
+   ========================================== */
+
+.sp-hand-fan .vcard-hand {
+  width: clamp(78px, 9.8vw, 114px);
+  height: clamp(118px, 24vh, 162px);
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #2a2a2a;
+  box-shadow: -3px 5px 14px rgba(0, 0, 0, 0.48);
+  transform: translateY(var(--fan-y, 0px)) rotate(var(--fan-rot, 0deg));
+  transform-origin: bottom center;
+  flex-shrink: 0;
+}
+
+.sp-hand-fan .vcard-hand + .vcard-hand {
+  margin-left: clamp(-34px, -2.5vw, -12px);
+}
+
+/* Crisp Spades Plus Legal vs Illegal contrast (Bright White vs Shaded Gray!) */
+.sp-hand-fan .vcard-hand.legal {
+  background: #ffffff;
+  filter: none;
+  opacity: 1;
+}
+
+.sp-hand-fan .vcard-hand.illegal {
+  background: #aeb2b0;
+  opacity: 1;
+  filter: brightness(0.76) saturate(0.7);
+  transform: translateY(calc(var(--fan-y, 0px) + 5px)) rotate(var(--fan-rot, 0deg));
+}
+
+.sp-hand-fan .vcard-hand.legal:hover {
+  transform: translateY(calc(var(--fan-y, 0px) - 10px)) rotate(var(--fan-rot, 0deg));
+}
+
+.sp-hand-fan .vcard-hand.selected {
+  transform: translateY(calc(var(--fan-y, 0px) - 22px)) rotate(0deg) scale(1.04) !important;
+  border: 2.5px solid var(--gold-light);
+  box-shadow: 0 0 0 3px rgba(245, 218, 136, 0.7), 0 18px 30px rgba(0, 0, 0, 0.6);
+  z-index: 10;
+}
+
+.sp-hand-fan .vcard-hand.queued {
+  transform: translateY(calc(var(--fan-y, 0px) - 34px)) rotate(0deg) scale(1.06) !important;
+  border: 3px solid var(--gold-light);
+  box-shadow: 0 0 0 4px rgba(245, 218, 136, 0.85), 0 22px 34px rgba(0, 0, 0, 0.65);
+  z-index: 12;
+}
+
+/* AUTO Pre-Queue Ribbon Badge on Top of Queued Card */
+.vcard-auto-tag {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff1ba 0%, #d8a52c 100%);
+  color: #1c1002;
+  border: 1.5px solid #ffffff;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  z-index: 4;
+}
+
+/* Giant, High-Contrast Top-Left Rank & Suit Column */
+.sp-hand-fan .vcard-hand .vcard-corner.top {
+  top: 5px;
+  left: 6px;
+  gap: 0;
+  line-height: 0.94;
+}
+
+.sp-hand-fan .vcard-hand .vcard-corner.top strong {
+  font-size: clamp(1.22rem, 2.3vw, 1.6rem);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+}
+
+.sp-hand-fan .vcard-hand .vcard-corner.top span {
+  font-size: clamp(1.08rem, 2vw, 1.38rem);
+  margin-top: 1px;
+}
+
+.sp-hand-fan .vcard-hand .vcard-corner.bottom {
+  display: none;
+}
+
+.sp-hand-fan .vcard-hand .vcard-center {
+  font-size: clamp(2.15rem, 3.8vw, 3.1rem);
+  transform: translate(4px, 12px);
+}
+
+.sp-hand-fan .vcard-hand .vcard-center.ace-spade {
+  font-size: clamp(2.55rem, 4.4vw, 3.6rem);
+}
+
+.sp-hand-fan .vcard-hand .vcard-court-emblem {
+  padding: 3px 6px;
+  border-width: 1.5px;
+}
+
+.sp-hand-fan .vcard-hand .vcard-court-crown {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.sp-hand-fan .vcard-hand .vcard-court-suit {
+  font-size: 1.25rem;
+}
+
+/* Oversized Center Played Cards */
+.sp-played-card .vcard-table {
+  width: clamp(78px, 10.5vw, 106px);
+  height: clamp(110px, 26vh, 146px);
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #2c2c2c;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+}
+
+.sp-played-card .vcard-table .vcard-corner.top {
+  top: 6px;
+  left: 7px;
+}
+
+.sp-played-card .vcard-table .vcard-corner.top strong {
+  font-size: clamp(1.18rem, 2vw, 1.5rem);
+  font-weight: 900;
+}
+
+.sp-played-card .vcard-table .vcard-corner.top span {
+  font-size: clamp(1.05rem, 1.8vw, 1.3rem);
+}
+
+.sp-played-card .vcard-table .vcard-center {
+  font-size: clamp(2.2rem, 3.8vw, 3.2rem);
+}
+
+/* ==========================================
+   MOBILE LANDSCAPE TUNING FOR SPADES PLUS ARENA
+   ========================================== */
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .sp-table-shell {
+    height: 100dvh;
+  }
+
+  .sp-top-bar {
+    height: 44px;
+    padding: 4px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  }
+
+  .sp-ctrl-btn {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 0.8rem;
+  }
+
+  .sp-ctrl-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .sp-score-widget {
+    height: 34px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .sp-sw-bags {
+    font-size: 0.64rem;
+  }
+
+  .sp-sw-pts {
+    font-size: 0.88rem;
+  }
+
+  .sp-player .avatar-badge-outer {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  .sp-player .avatar-badge-inner {
+    font-size: 1.15rem !important;
+  }
+
+  .sp-player-top .sp-player-name {
+    display: none;
+  }
+
+  .sp-player-left {
+    left: 10px;
+    top: 30%;
+  }
+
+  .sp-player-right {
+    right: 10px;
+    top: 30%;
+  }
+
+  .sp-goal-plaque {
+    top: 6px;
+    left: 10px;
+    font-size: 0.74rem;
+    padding: 3px 9px;
+  }
+
+  .sp-center-stage {
+    top: 35%;
+    gap: 4px;
+  }
+
+  .sp-played-cluster {
+    width: 246px;
+    height: 112px;
+  }
+
+  .sp-played-card .vcard-table {
+    width: clamp(68px, 9.2vw, 84px);
+    height: clamp(94px, 27vh, 118px);
+    border-radius: 10px;
+  }
+
+  .sp-played-card.sp-slot-left {
+    left: 14px;
+    top: 12px;
+  }
+
+  .sp-played-card.sp-slot-right {
+    right: 14px;
+    top: 12px;
+  }
+
+  .sp-hand-area {
+    padding: 0 max(8px, env(safe-area-inset-right)) 2px max(8px, env(safe-area-inset-left));
+  }
+
+  /* GIANT readable cards spanning full sideways phone width with zero edge clipping */
+  .sp-hand-fan .vcard-hand {
+    width: clamp(68px, 10.2vw, 94px);
+    height: clamp(106px, 34vh, 138px);
+    border-radius: 10px;
+  }
+
+  .sp-hand-fan .vcard-hand + .vcard-hand {
+    margin-left: clamp(-30px, -3.2vw, -18px);
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top strong {
+    font-size: clamp(1.25rem, 2.5vw, 1.52rem);
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top span {
+    font-size: clamp(1.1rem, 2.2vw, 1.35rem);
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-center {
+    font-size: clamp(2.1rem, 3.6vw, 2.7rem);
+    transform: translate(6px, 10px);
+  }
+
+  .sp-hand-fan .vcard-hand.selected {
+    transform: translateY(calc(var(--fan-y, 0px) - 16px)) rotate(0deg) scale(1.04) !important;
+  }
+
+  .sp-hand-fan .vcard-hand.queued {
+    transform: translateY(calc(var(--fan-y, 0px) - 26px)) rotate(0deg) scale(1.06) !important;
+  }
+
+  .sp-me-anchor {
+    bottom: 2px;
+  }
+
+  .sp-me-ring .avatar-badge-outer {
+    width: 30px !important;
+    height: 30px !important;
+  }
+}
+
+/* ==========================================
+   MOBILE PORTRAIT TUNING FOR SPADES PLUS ARENA
+   (Large 2-row readable hand when held vertically)
+   ========================================== */
+
+@media (max-width: 620px) and (orientation: portrait) {
+  .sp-btn-label {
+    display: none;
+  }
+
+  .sp-top-bar {
+    padding: 6px 8px 0;
+    height: 50px;
+  }
+
+  .sp-goal-plaque {
+    top: 46px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  .sp-player-left {
+    left: 6px;
+    top: 30%;
+  }
+
+  .sp-player-right {
+    right: 6px;
+    top: 30%;
+  }
+
+  .sp-center-stage {
+    top: 36%;
+  }
+
+  .sp-played-cluster {
+    width: 210px;
+    height: 126px;
+  }
+
+  .sp-played-card .vcard-table {
+    width: 68px;
+    height: 98px;
+  }
+
+  .sp-hand-area {
+    bottom: 34px;
+    padding: 0 6px;
+  }
+
+  .sp-hand-fan {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .sp-hand-fan .vcard-hand {
+    width: 62px;
+    height: 92px;
+    border-radius: 9px;
+    transform: none;
+  }
+
+  .sp-hand-fan .vcard-hand + .vcard-hand {
+    margin-left: -14px;
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top strong {
+    font-size: 1.18rem;
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top span {
+    font-size: 1.05rem;
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-center {
+    font-size: 1.95rem;
+    transform: translate(3px, 10px);
+  }
+
+  .sp-hand-fan .vcard-hand.selected {
+    transform: translateY(-12px) scale(1.04) !important;
+  }
+
+  .sp-hand-fan .vcard-hand.queued {
+    transform: translateY(-18px) scale(1.06) !important;
+  }
+}

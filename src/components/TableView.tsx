@@ -109,6 +109,8 @@ interface ActiveBanner {
   tone: 'positive' | 'negative';
 }
 
+const DOUBLE_TAP_WINDOW_MS = 480;
+
 function eventToBanner(ev: RoundEvent, idx: number): ActiveBanner {
   const sign = ev.pointsDelta >= 0 ? '+' : '';
   switch (ev.type) {
@@ -192,11 +194,14 @@ export function TableView({
   const [proxySeat, setProxySeat] = useState<SeatIndex | null>(null);
   const [hostEditingBidSeat, setHostEditingBidSeat] = useState<SeatIndex | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [queuedCardId, setQueuedCardId] = useState<string | null>(null);
+  const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [banners, setBanners] = useState<ActiveBanner[]>([]);
   const [burst, setBurst] = useState<{ key: string; intensity: 'normal' | 'victory' } | null>(null);
 
+  const lastTapRef = useRef<{ cardId: string; ts: number } | null>(null);
   const prevRoundCountRef = useRef<number>(room.rounds.length);
   const prevBidCountRef = useRef<number>(Object.keys(room.current_bids).length);
   const prevStatusRef = useRef<string>(room.status);
@@ -228,7 +233,6 @@ export function TableView({
     [allRooms, profiles, room.session_id]
   );
 
-  // Determine whose virtual hand to display at the bottom (usually yours; if host proxying a seat, or spectating, falls back cleanly)
   const myHand = useMemo(
     () => (isVirtual && vs && mySeatIndex !== null ? vs.hands[mySeatIndex] ?? [] : []),
     [isVirtual, vs, mySeatIndex]
@@ -245,17 +249,53 @@ export function TableView({
 
   const legalCardIds = useMemo(() => {
     if (!isMyVirtualPlayTurn || !vs) return new Set<string>();
-    return new Set(
-      getLegalCards(myHand, vs.currentTrick, vs.spadesBroken).map((c) => c.id)
-    );
+    return new Set(getLegalCards(myHand, vs.currentTrick, vs.spadesBroken).map((c) => c.id));
   }, [isMyVirtualPlayTurn, vs, myHand]);
 
-  // Clear selected card when turn or trick advances
+  // Clear preview selection on turn/trick change; clear auto-queue on round/status change or if card no longer in hand
   useEffect(() => {
     setSelectedCardId(null);
   }, [vs?.trickNumber, vs?.turnSeat, room.status, room.current_round]);
 
-  // Trigger sound effects, banners, and celebration bursts on live updates
+  useEffect(() => {
+    if (room.status !== 'playing') {
+      setQueuedCardId(null);
+      return;
+    }
+    if (queuedCardId && !myHand.some((c) => c.id === queuedCardId)) {
+      setQueuedCardId(null);
+    }
+  }, [room.status, room.current_round, myHand, queuedCardId]);
+
+  // AUTO-PLAY EFFECT: When your turn arrives and you double-tapped a card to queue it!
+  useEffect(() => {
+    if (!isMyVirtualPlayTurn || !queuedCardId || busy || mySeatIndex === null) return;
+
+    if (!legalCardIds.has(queuedCardId)) {
+      // Led suit made queued card illegal — cancel safely and inform player
+      setQueuedCardId(null);
+      setQueueNotice("Auto-play cancelled (must follow suit)");
+      const t = window.setTimeout(() => setQueueNotice(null), 2600);
+      return () => window.clearTimeout(t);
+    }
+
+    const cardToPlay = queuedCardId;
+    const timer = window.setTimeout(() => {
+      setQueuedCardId(null);
+      setSelectedCardId(null);
+      playVirtualCard({
+        roomCode: room.code,
+        seatIndex: mySeatIndex,
+        cardId: cardToPlay,
+      }).catch((err) => {
+        setError(err instanceof Error ? err.message : 'Auto-play failed.');
+      });
+    }, 240);
+
+    return () => window.clearTimeout(timer);
+  }, [isMyVirtualPlayTurn, queuedCardId, busy, mySeatIndex, legalCardIds, room.code]);
+
+  // Sound effects, banners, and celebration bursts
   useEffect(() => {
     const bidCount = Object.keys(room.current_bids).length;
     if (bidCount > prevBidCountRef.current && room.status === 'bidding') {
@@ -265,7 +305,6 @@ export function TableView({
     }
     prevBidCountRef.current = bidCount;
 
-    // Virtual card play sounds + Spades Broken banner
     const curTrickLen = vs?.currentTrick.length ?? 0;
     const curBroken = vs?.spadesBroken ?? false;
     if (isVirtual && room.status === 'playing') {
@@ -281,7 +320,7 @@ export function TableView({
         setBanners([sbBanner]);
         window.setTimeout(() => {
           setBanners((prev) => prev.filter((b) => b.id !== sbBanner.id));
-        }, 2800);
+        }, 2600);
       } else if (curTrickLen > prevTrickLenRef.current) {
         playCardSnap();
       } else if (curTrickLen === 0 && prevTrickLenRef.current === 4) {
@@ -344,21 +383,17 @@ export function TableView({
     }
   }, [room.status, room.current_round]);
 
-  // ==========================================
   // Virtual Mode: Host-driven Bot AI & Trick Sweep Automation
-  // ==========================================
   useEffect(() => {
     if (!isVirtual || !vs || !isHost) return;
 
-    // 1. Auto-sweep completed 4-card trick after 1.4s so players see all 4 cards & winner
     if (room.status === 'playing' && vs.trickComplete) {
       const timer = window.setTimeout(() => {
         collectCompletedTrick(room.code).catch(() => {});
-      }, 1400);
+      }, 1350);
       return () => window.clearTimeout(timer);
     }
 
-    // 2. Bot bidding turn
     if (room.status === 'bidding' && activeBidderSeat !== null) {
       const seat = room.seats[activeBidderSeat];
       if (seat?.isBot) {
@@ -372,12 +407,11 @@ export function TableView({
             blindNil: decision.blindNil,
             isHostOverride: true,
           }).catch(() => {});
-        }, 720);
+        }, 700);
         return () => window.clearTimeout(timer);
       }
     }
 
-    // 3. Bot card play turn
     if (room.status === 'playing' && !vs.trickComplete) {
       const seat = room.seats[vs.turnSeat];
       if (seat?.isBot) {
@@ -397,13 +431,7 @@ export function TableView({
         }
       }
     }
-  }, [
-    isVirtual,
-    isHost,
-    room,
-    vs,
-    activeBidderSeat,
-  ]);
+  }, [isVirtual, isHost, room, vs, activeBidderSeat]);
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -439,33 +467,393 @@ export function TableView({
     }
   };
 
+  /**
+   * Strict Double-Tap to Play (on your turn) + Double-Tap to Queue Auto-Play (before your turn)!
+   */
   const handleTapHandCard = (cardId: string) => {
-    if (!isMyVirtualPlayTurn || mySeatIndex === null || busy) return;
-    if (!legalCardIds.has(cardId)) return;
+    if (mySeatIndex === null || busy || room.status !== 'playing') return;
 
-    if (selectedCardId === cardId) {
-      // Second tap on raised card plays it immediately!
+    const now = Date.now();
+    const prev = lastTapRef.current;
+    const isDoubleTap = Boolean(prev && prev.cardId === cardId && now - prev.ts <= DOUBLE_TAP_WINDOW_MS);
+    lastTapRef.current = isDoubleTap ? null : { cardId, ts: now };
+
+    // On your turn: require genuine double-tap on a legal card to play
+    if (isMyVirtualPlayTurn) {
+      if (!legalCardIds.has(cardId)) return;
+
+      if (isDoubleTap) {
+        setSelectedCardId(null);
+        setQueuedCardId(null);
+        runAction(() =>
+          playVirtualCard({
+            roomCode: room.code,
+            seatIndex: mySeatIndex,
+            cardId,
+          })
+        );
+      } else {
+        playSoftTap();
+        setSelectedCardId(cardId);
+      }
+      return;
+    }
+
+    // Not your turn: allow double-tap to pre-queue auto-play (or tap queued card to cancel!)
+    if (queuedCardId === cardId) {
+      playSoftTap();
+      setQueuedCardId(null);
       setSelectedCardId(null);
-      runAction(() =>
-        playVirtualCard({
-          roomCode: room.code,
-          seatIndex: mySeatIndex,
-          cardId,
-        })
-      );
+      return;
+    }
+
+    if (isDoubleTap) {
+      playChipSound();
+      setQueuedCardId(cardId);
+      setSelectedCardId(null);
     } else {
       playSoftTap();
       setSelectedCardId(cardId);
     }
   };
 
+  const formatWonBidPill = (seatIdx: SeatIndex): string => {
+    const won = room.current_tricks[seatIdx] ?? 0;
+    const bid = room.current_bids[seatIdx];
+    if (!bid) return `${won}/—`;
+    const bidLabel = bid.bid === 0 ? (bid.blindNil ? 'BN' : 'Nil') : String(bid.bid);
+    return `${won}/${bidLabel}`;
+  };
+
+  const trickBySlot = useMemo(() => {
+    const map: Partial<
+      Record<'top' | 'left' | 'right' | 'bottom', { seatIndex: SeatIndex; card: (typeof myHand)[number] }>
+    > = {};
+    if (!vs) return map;
+    for (const played of vs.currentTrick) {
+      if (played.seatIndex === visualSeats.top) map.top = played;
+      else if (played.seatIndex === visualSeats.left) map.left = played;
+      else if (played.seatIndex === visualSeats.right) map.right = played;
+      else if (played.seatIndex === visualSeats.bottom) map.bottom = played;
+    }
+    return map;
+  }, [vs, visualSeats]);
+
+  const myTeamKey = mySeatIndex !== null ? getTeamForSeat(mySeatIndex) : 'A';
+  const oppTeamKey = myTeamKey === 'A' ? 'B' : 'A';
+  const queuedCardObj = myHand.find((c) => c.id === queuedCardId) ?? null;
+
+  // ==========================================
+  // DEDICATED SPADES PLUS FULL-BLEED VIRTUAL PLAY TABLE
+  // (Directly inspired by classic Spades Plus layout!)
+  // ==========================================
+  if (isVirtual && room.status === 'playing' && vs) {
+    const renderSpAvatar = (seatIdx: SeatIndex, pos: 'top' | 'left' | 'right') => {
+      const seat = room.seats[seatIdx];
+      if (!seat) return null;
+      const isTurn = !vs.trickComplete && vs.turnSeat === seatIdx;
+      const isDealer = room.dealer_seat === seatIdx;
+      const team = getTeamForSeat(seatIdx);
+      const isMyTeam = room.mode === 'partners' ? team === myTeamKey : false;
+
+      return (
+        <div className={`sp-player sp-player-${pos} ${isTurn ? 'active-turn' : ''}`}>
+          <div className={`sp-avatar-ring ${isMyTeam ? 'team-mine' : 'team-opp'} ${isTurn ? 'turn-glow' : ''}`}>
+            <AvatarBadge avatarId={seat.avatar} size="md" />
+            {isDealer && <span className="sp-dealer-puck">D</span>}
+          </div>
+          <div className={`sp-won-bid-pill tabular ${isMyTeam ? 'team-mine' : 'team-opp'}`}>
+            {formatWonBidPill(seatIdx)}
+          </div>
+          <div className="sp-player-name">{seat.name}</div>
+        </div>
+      );
+    };
+
+    const mySeat = mySeatIndex !== null ? room.seats[mySeatIndex] : null;
+    const isMyDealer = mySeatIndex !== null && room.dealer_seat === mySeatIndex;
+
+    return (
+      <div className="sp-table-shell">
+        <CelebrationBurst activeKey={burst?.key ?? null} intensity={burst?.intensity} />
+
+        {banners.length > 0 && (
+          <div className="event-banner-overlay">
+            {banners.map((b) => (
+              <div
+                key={b.id}
+                className={`event-banner ${b.tone}`}
+                onClick={() => setBanners((prev) => prev.filter((x) => x.id !== b.id))}
+              >
+                <div>
+                  <div className="event-banner-title">{b.title}</div>
+                  <div className="event-banner-sub">{b.sub}</div>
+                </div>
+                <div className="event-banner-pts tabular">{b.pts}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Top Wood Rail & Floating Controls + Partner Seat + Score Plaque */}
+        <div className="sp-top-bar">
+          <div className="sp-top-left">
+            <button type="button" className="sp-ctrl-btn" onClick={onExitTable} title="Back to Lobby">
+              <ArrowLeft size={16} />
+              <span className="sp-btn-label">Lobby</span>
+            </button>
+            <button
+              type="button"
+              className="sp-ctrl-btn gold"
+              onClick={() => setShowQr(true)}
+              title="Room Code & QR"
+            >
+              <QrCode size={15} />
+              <span className="sp-code-txt">{room.code}</span>
+            </button>
+          </div>
+
+          <div className="sp-top-center">{renderSpAvatar(visualSeats.top, 'top')}</div>
+
+          <div className="sp-top-right">
+            {/* Spades Plus Dual Team Score & Bags Widget */}
+            <button
+              type="button"
+              className="sp-score-widget tabular"
+              onClick={() => setShowScorecard(true)}
+              title="Tap for full Scorecard"
+            >
+              {room.mode === 'partners' ? (
+                <>
+                  <div className="sp-sw-col mine">
+                    <span className="sp-sw-bags">💰 {bags[myTeamKey] ?? 0}</span>
+                    <span className="sp-sw-pts">{scores[myTeamKey] ?? 0}</span>
+                  </div>
+                  <div className="sp-sw-divider" />
+                  <div className="sp-sw-col opp">
+                    <span className="sp-sw-bags">💰 {bags[oppTeamKey] ?? 0}</span>
+                    <span className="sp-sw-pts">{scores[oppTeamKey] ?? 0}</span>
+                  </div>
+                </>
+              ) : (
+                <div className="sp-sw-solo">
+                  <span>Me: {scores[String(mySeatIndex ?? 0)] ?? 0}</span>
+                  <span style={{ opacity: 0.65 }}>/{room.rules.targetScore}</span>
+                </div>
+              )}
+            </button>
+
+            {vs.lastTrick && (
+              <button
+                type="button"
+                className="sp-ctrl-icon"
+                onClick={() => setShowLastTrick(true)}
+                title="Previous Trick"
+                aria-label="Previous Trick"
+              >
+                <History size={16} />
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="sp-ctrl-icon"
+              onClick={() => setShowScorecard(true)}
+              title="Full Scorecard"
+              aria-label="Full Scorecard"
+            >
+              <ClipboardList size={16} />
+            </button>
+
+            {onToggleMute && (
+              <button
+                type="button"
+                className="sp-ctrl-icon"
+                onClick={onToggleMute}
+                aria-label={muted ? 'Unmute' : 'Mute'}
+              >
+                {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              </button>
+            )}
+
+            {fullscreenSupported && onToggleFullscreen && (
+              <button
+                type="button"
+                className="sp-ctrl-icon"
+                onClick={onToggleFullscreen}
+                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              >
+                {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Main Lush Emerald Felt Play Surface */}
+        <div className="sp-table-rail">
+          <div className="sp-felt">
+            {/* Subtle top-left info plaque matching reference "Final Pts: -250 / 100" */}
+            <div className="sp-goal-plaque tabular">
+              <span>Goal: {room.rules.targetScore}</span>
+              <span>·</span>
+              <span>Trick {vs.trickNumber}/13</span>
+              <span>·</span>
+              <span className={vs.spadesBroken ? 'sp-broken-on' : ''}>
+                ♠ {vs.spadesBroken ? 'Broken' : 'Unbroken'}
+              </span>
+            </div>
+
+            {error && <div className="sp-floating-error">{error}</div>}
+            {queueNotice && <div className="sp-floating-notice">{queueNotice}</div>}
+
+            {/* Left & Right Opponents */}
+            {renderSpAvatar(visualSeats.left, 'left')}
+            {renderSpAvatar(visualSeats.right, 'right')}
+
+            {/* Center Played Cards Cluster (Big, tilted Spades Plus cards!) */}
+            <div className="sp-center-stage">
+              <div className="sp-played-cluster">
+                {(['left', 'top', 'right', 'bottom'] as const).map((slot) => {
+                  const played = trickBySlot[slot];
+                  if (!played) return null;
+                  const isWinner = vs.trickComplete && vs.trickWinnerSeat === played.seatIndex;
+                  return (
+                    <div key={slot} className={`sp-played-card sp-slot-${slot} pop-in`}>
+                      <VirtualPlayCard card={played.card} size="table" winner={isWinner} />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="sp-status-chip-wrap">
+                {vs.trickComplete && vs.trickWinnerSeat !== null ? (
+                  <button
+                    type="button"
+                    className="trick-winner-pill"
+                    onClick={() => runAction(() => collectCompletedTrick(room.code))}
+                  >
+                    🏆 {room.seats[vs.trickWinnerSeat]?.name} takes trick {vs.trickNumber}!
+                  </button>
+                ) : isMyVirtualPlayTurn ? (
+                  <span className="sp-turn-prompt your-turn">
+                    {selectedCardId
+                      ? 'Double-tap card to play'
+                      : 'Your turn — double-tap a card'}
+                  </span>
+                ) : queuedCardObj ? (
+                  <span className="sp-turn-prompt queued">
+                    AUTO queued: {formatRank(queuedCardObj.rank)}
+                    {SUIT_SYMBOL[queuedCardObj.suit]} (tap to cancel)
+                  </span>
+                ) : (
+                  <span className="sp-turn-prompt">
+                    {room.seats[vs.turnSeat]?.name}&apos;s turn · Double-tap to queue
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Bottom Full-Width Giant Fanned Hand directly over the felt edge! */}
+            {mySeatIndex !== null && myHand.length > 0 && (
+              <div className="sp-hand-area">
+                <div
+                  className="sp-hand-fan"
+                  style={{ '--card-count': myHand.length } as React.CSSProperties}
+                >
+                  {myHand.map((card, idx) => {
+                    const legal = isMyVirtualPlayTurn ? legalCardIds.has(card.id) : true;
+                    const mid = (myHand.length - 1) / 2;
+                    const norm = mid > 0 ? (idx - mid) / mid : 0;
+                    const rot = (norm * 5.5).toFixed(2);
+                    const arcY = Math.round(Math.abs(norm) * Math.abs(norm) * 14);
+
+                    return (
+                      <VirtualPlayCard
+                        key={card.id}
+                        card={card}
+                        size="hand"
+                        legal={legal}
+                        selected={selectedCardId === card.id}
+                        queued={queuedCardId === card.id}
+                        style={
+                          {
+                            '--fan-rot': `${rot}deg`,
+                            '--fan-y': `${arcY}px`,
+                          } as React.CSSProperties
+                        }
+                        onClick={() => handleTapHandCard(card.id)}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Bottom-Center Compact Self Avatar + Won/Bid Pill (matches Spades Plus 0/9 anchor!) */}
+            {mySeat && mySeatIndex !== null && (
+              <div className="sp-me-anchor">
+                {isMyDealer && <span className="sp-me-dealer">D</span>}
+                <div className="sp-won-bid-pill team-mine tabular">{formatWonBidPill(mySeatIndex)}</div>
+                <div className={`sp-me-ring ${isMyVirtualPlayTurn ? 'turn-glow' : ''}`}>
+                  <AvatarBadge avatarId={mySeat.avatar} size="sm" />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {showQr && <QrInviteModal roomCode={room.code} onClose={() => setShowQr(false)} />}
+        {showScorecard && <ScorecardModal room={room} onClose={() => setShowScorecard(false)} />}
+
+        {showLastTrick && vs.lastTrick && (
+          <div className="modal-backdrop" onClick={() => setShowLastTrick(false)}>
+            <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <h2>Previous Trick #{vs.lastTrick.trickNumber}</h2>
+                <button className="icon-btn" onClick={() => setShowLastTrick(false)} aria-label="Close">
+                  <X size={18} />
+                </button>
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, 1fr)',
+                  gap: 10,
+                  justifyItems: 'center',
+                }}
+              >
+                {vs.lastTrick.cards.map((p) => (
+                  <div
+                    key={p.card.id}
+                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}
+                  >
+                    <VirtualPlayCard
+                      card={p.card}
+                      size="table"
+                      winner={vs.lastTrick?.winnerSeat === p.seatIndex}
+                    />
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--ivory)' }}>
+                      {room.seats[p.seatIndex]?.name}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ==========================================
+  // STANDARD TABLE VIEW (Lobby, Bidding, Physical Mode, Finished)
+  // ==========================================
+
   const renderSeatPod = (seatIdx: SeatIndex, slotPosition: 'top' | 'left' | 'right' | 'bottom') => {
     const seat = room.seats[seatIdx];
     const team = getTeamForSeat(seatIdx);
     const isDealer = room.dealer_seat === seatIdx;
-    const isActiveTurn =
-      (room.status === 'bidding' && activeBidderSeat === seatIdx) ||
-      (isVirtual && room.status === 'playing' && vs && !vs.trickComplete && vs.turnSeat === seatIdx);
+    const isActiveTurn = room.status === 'bidding' && activeBidderSeat === seatIdx;
     const bidEntry = room.current_bids[seatIdx];
     const tricksVal = room.current_tricks[seatIdx];
     const isMe = seat?.profileId === currentProfile.id;
@@ -484,8 +872,8 @@ export function TableView({
           <span className="empty-seat-medallion">
             <UserPlus size={18} />
           </span>
-          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--ivory)' }}>Take Seat</div>
-          <div style={{ fontSize: '0.66rem', color: 'var(--gold-bright)', opacity: 0.88 }}>
+          <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--ivory)' }}>Take Seat</div>
+          <div style={{ fontSize: '0.68rem', color: 'var(--gold-bright)', opacity: 0.88 }}>
             {room.mode === 'partners'
               ? team === 'A'
                 ? 'Gold Team (N/S)'
@@ -496,18 +884,15 @@ export function TableView({
       );
     }
 
-    const roleHint =
-      isActiveTurn
-        ? room.status === 'bidding'
-          ? 'BIDDING'
-          : 'YOUR PLAY'
-        : slotPosition === 'bottom' && isMe
-          ? 'YOU'
-          : slotPosition === 'top' && room.mode === 'partners' && mySeatIndex !== null
-            ? 'PARTNER'
-            : seat.isBot
-              ? 'BOT'
-              : null;
+    const roleHint = isActiveTurn
+      ? 'BIDDING'
+      : slotPosition === 'bottom' && isMe
+        ? 'YOU'
+        : slotPosition === 'top' && room.mode === 'partners' && mySeatIndex !== null
+          ? 'PARTNER'
+          : seat.isBot
+            ? 'BOT'
+            : null;
 
     return (
       <div
@@ -557,8 +942,7 @@ export function TableView({
               {bidEntry.bid === 0 ? formatBidLabel(bidEntry) : `Bid ${bidEntry.bid}`}
             </span>
           )}
-          {((room.status === 'tricks' && typeof tricksVal === 'number') ||
-            (isVirtual && room.status === 'playing' && typeof tricksVal === 'number')) && (
+          {room.status === 'tricks' && typeof tricksVal === 'number' && (
             <span className="tricks-chip pop-in">Won {tricksVal}</span>
           )}
         </div>
@@ -566,7 +950,6 @@ export function TableView({
     );
   };
 
-  // Determine whose bid controls are open right now
   const targetBidSeat: SeatIndex | null =
     hostEditingBidSeat !== null
       ? hostEditingBidSeat
@@ -576,7 +959,6 @@ export function TableView({
           : null
         : null;
 
-  // In Virtual Mode, check if Blind Nil is allowed & player hasn't peeked at their hand yet
   const virtualHandRevealed =
     !isVirtual ||
     !vs ||
@@ -596,21 +978,6 @@ export function TableView({
   const filledSeatsCount = room.seats.filter(Boolean).length;
   const bidOrder = getBidOrder(room.dealer_seat);
 
-  const selectedCardObj = myHand.find((c) => c.id === selectedCardId) ?? null;
-
-  // Map current trick cards to spatial felt positions (top / left / right / bottom)
-  const trickBySlot = useMemo(() => {
-    const map: Partial<Record<'top' | 'left' | 'right' | 'bottom', { seatIndex: SeatIndex; card: typeof myHand[number] }>> = {};
-    if (!vs) return map;
-    for (const played of vs.currentTrick) {
-      if (played.seatIndex === visualSeats.top) map.top = played;
-      else if (played.seatIndex === visualSeats.left) map.left = played;
-      else if (played.seatIndex === visualSeats.right) map.right = played;
-      else if (played.seatIndex === visualSeats.bottom) map.bottom = played;
-    }
-    return map;
-  }, [vs, visualSeats]);
-
   const hasActiveDock = Boolean(
     targetBidSeat !== null ||
       (room.status === 'bidding' && activeBidderSeat !== null) ||
@@ -623,7 +990,6 @@ export function TableView({
     >
       <CelebrationBurst activeKey={burst?.key ?? null} intensity={burst?.intensity} />
 
-      {/* Animated Casino Event Banners */}
       {banners.length > 0 && (
         <div className="event-banner-overlay">
           {banners.map((b) => (
@@ -669,7 +1035,6 @@ export function TableView({
           </span>
         </div>
 
-        {/* Clean Single-Line Scoreboard visible ONLY on Mobile Landscape */}
         <div className="landscape-inline-scores tabular">
           {room.mode === 'partners' ? (
             <>
@@ -695,15 +1060,6 @@ export function TableView({
         </div>
 
         <div className="table-hud-right">
-          {isVirtual && vs?.lastTrick && (
-            <button
-              type="button"
-              className="btn btn-surface btn-sm"
-              onClick={() => setShowLastTrick(true)}
-            >
-              <History size={14} /> Last
-            </button>
-          )}
           <button
             type="button"
             className="btn btn-surface btn-sm"
@@ -815,14 +1171,14 @@ export function TableView({
         </div>
       )}
 
-      {/* Padded Mahogany & Leather Spades Plus Arena */}
+      {/* Padded Mahogany & Leather Arena */}
       <div className="felt-arena-frame">
         <div className="rail-brass-stud tl" aria-hidden="true" />
         <div className="rail-brass-stud tr" aria-hidden="true" />
         <div className="rail-brass-stud bl" aria-hidden="true" />
         <div className="rail-brass-stud br" aria-hidden="true" />
 
-        <div className={`felt-arena ${isVirtual && room.status === 'playing' ? 'virtual-playing' : ''}`}>
+        <div className="felt-arena">
           <div className="felt-spotlight" aria-hidden="true" />
           <img
             src="/assets/table_crest_emblem.jpg"
@@ -836,7 +1192,6 @@ export function TableView({
           {renderSeatPod(visualSeats.right, 'right')}
           {renderSeatPod(visualSeats.bottom, 'bottom')}
 
-          {/* Center Table Stage */}
           <div className="table-center-stage">
             {room.status === 'lobby' && (
               <div className="center-pill-card">
@@ -944,7 +1299,6 @@ export function TableView({
               </div>
             )}
 
-            {/* PHYSICAL MODE: Hand in Progress */}
             {!isVirtual && room.status === 'playing' && (
               <div className="center-pill-card playing-stage">
                 <CenterTrickFan />
@@ -982,57 +1336,6 @@ export function TableView({
               </div>
             )}
 
-            {/* VIRTUAL MODE: Live 4-Card Trick Arena on the Felt! */}
-            {isVirtual && room.status === 'playing' && vs && (
-              <div className="virtual-trick-arena">
-                <div className="virtual-trick-meta tabular">
-                  <span>Trick {vs.trickNumber} / 13</span>
-                  <span className={`spades-status-dot ${vs.spadesBroken ? 'broken' : ''}`}>
-                    ♠ {vs.spadesBroken ? 'Broken' : 'Not Broken'}
-                  </span>
-                </div>
-
-                <div className="virtual-trick-cross">
-                  {(['top', 'left', 'right', 'bottom'] as const).map((slot) => {
-                    const played = trickBySlot[slot];
-                    if (!played) {
-                      return <div key={slot} className={`vtrick-slot slot-${slot} empty`} />;
-                    }
-                    const isWinner =
-                      vs.trickComplete && vs.trickWinnerSeat === played.seatIndex;
-                    return (
-                      <div key={slot} className={`vtrick-slot slot-${slot} pop-in`}>
-                        <VirtualPlayCard
-                          card={played.card}
-                          size="table"
-                          winner={isWinner}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="virtual-trick-footer">
-                  {vs.trickComplete && vs.trickWinnerSeat !== null ? (
-                    <button
-                      type="button"
-                      className="trick-winner-pill"
-                      onClick={() => runAction(() => collectCompletedTrick(room.code))}
-                    >
-                      🏆 {room.seats[vs.trickWinnerSeat]?.name} takes trick {vs.trickNumber}!
-                    </button>
-                  ) : (
-                    <span className="trick-turn-pill">
-                      {vs.turnSeat === mySeatIndex
-                        ? 'Your turn — tap a card below'
-                        : `Waiting for ${room.seats[vs.turnSeat]?.name}...`}
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* PHYSICAL MODE: Trick Entry */}
             {!isVirtual && room.status === 'tricks' && (
               <div className="center-pill-card">
                 <div className="center-kicker">Round {room.current_round} · Count Books</div>
@@ -1084,7 +1387,10 @@ export function TableView({
                   <Trophy size={26} />
                 </div>
                 <div className="center-kicker">Champions · {room.rounds.length} Rounds</div>
-                <div className="center-headline" style={{ color: 'var(--gold-bright)', fontSize: '1.25rem' }}>
+                <div
+                  className="center-headline"
+                  style={{ color: 'var(--gold-bright)', fontSize: '1.25rem' }}
+                >
                   {room.winner.label} Wins!
                 </div>
                 <div className="center-sub tabular">
@@ -1146,113 +1452,56 @@ export function TableView({
         </div>
       </div>
 
-      {/* VIRTUAL MODE: Your Interactive Hand Fan (Visible during Bidding & Playing!) */}
-      {isVirtual &&
-        vs &&
-        mySeatIndex !== null &&
-        (room.status === 'bidding' || room.status === 'playing') &&
-        myHand.length > 0 && (
-          <div className="virtual-hand-dock">
-            <div className="dock-header">
-              <div className="dock-title-group">
-                <div className="dock-title" style={{ fontSize: '0.94rem' }}>
-                  <span className="dock-suit-emblem">♠</span>
-                  <span>Your Hand ({myHand.length})</span>
-                </div>
-
-                {mySeatIndex !== null && (room.current_bids[mySeatIndex] || typeof room.current_tricks[mySeatIndex] === 'number') && (
-                  <div className="landscape-my-status tabular">
-                    {room.current_bids[mySeatIndex] && (
-                      <span
-                        className={`bid-card-chip ${
-                          room.current_bids[mySeatIndex].bid === 0
-                            ? room.current_bids[mySeatIndex].blindNil
-                              ? 'blind'
-                              : 'nil'
-                            : ''
-                        }`}
-                      >
-                        {room.current_bids[mySeatIndex].bid === 0
-                          ? formatBidLabel(room.current_bids[mySeatIndex])
-                          : `Bid ${room.current_bids[mySeatIndex].bid}`}
-                      </span>
-                    )}
-                    {room.status === 'playing' && typeof room.current_tricks[mySeatIndex] === 'number' && (
-                      <span className="tricks-chip">Won {room.current_tricks[mySeatIndex]}</span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {room.status === 'bidding' && !virtualHandRevealed && (
-                <button
-                  type="button"
-                  className="btn btn-gold btn-sm"
-                  disabled={busy}
-                  onClick={() => {
-                    playCardSnap();
-                    runAction(() => revealVirtualHand(room.code, mySeatIndex));
-                  }}
-                >
-                  <Eye size={14} /> Flip &amp; Look at Cards
-                </button>
-              )}
-
-              {isMyVirtualPlayTurn && selectedCardObj && (
-                <button
-                  type="button"
-                  className="btn btn-gold btn-sm pop-in"
-                  disabled={busy}
-                  onClick={() => handleTapHandCard(selectedCardObj.id)}
-                >
-                  Play {formatRank(selectedCardObj.rank)}
-                  {SUIT_SYMBOL[selectedCardObj.suit]} →
-                </button>
-              )}
-
-              {isMyVirtualPlayTurn && !selectedCardObj && (
-                <span className="hand-turn-hint">Tap card to select · tap again to play</span>
-              )}
+      {/* VIRTUAL MODE BIDDING: Large Fanned Hand right below felt so you can count winners clearly */}
+      {isVirtual && vs && mySeatIndex !== null && room.status === 'bidding' && myHand.length > 0 && (
+        <div className="sp-bidding-hand-strip">
+          {!virtualHandRevealed && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}>
+              <button
+                type="button"
+                className="btn btn-gold btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  playCardSnap();
+                  runAction(() => revealVirtualHand(room.code, mySeatIndex));
+                }}
+              >
+                <Eye size={14} /> Flip &amp; Look at My 13 Cards
+              </button>
             </div>
-
-            <div
-              className={`virtual-hand-fan ${myHand.length >= 10 ? 'dense' : ''}`}
-              style={{ '--hand-count': myHand.length } as React.CSSProperties}
-            >
-              {myHand.map((card) => {
-                const faceDown = room.status === 'bidding' && !virtualHandRevealed;
-                const legal =
-                  room.status === 'playing'
-                    ? isMyVirtualPlayTurn
-                      ? legalCardIds.has(card.id)
-                      : true
-                    : true;
-                return (
-                  <VirtualPlayCard
-                    key={card.id}
-                    card={card}
-                    size="hand"
-                    faceDown={faceDown}
-                    legal={legal}
-                    selected={selectedCardId === card.id}
-                    onClick={
-                      isMyVirtualPlayTurn
-                        ? () => handleTapHandCard(card.id)
-                        : faceDown
-                          ? () => {
-                              playCardSnap();
-                              runAction(() => revealVirtualHand(room.code, mySeatIndex));
-                            }
-                          : undefined
-                    }
-                  />
-                );
-              })}
-            </div>
+          )}
+          <div className="sp-hand-fan bidding-fan">
+            {myHand.map((card, idx) => {
+              const mid = (myHand.length - 1) / 2;
+              const norm = mid > 0 ? (idx - mid) / mid : 0;
+              return (
+                <VirtualPlayCard
+                  key={card.id}
+                  card={card}
+                  size="hand"
+                  faceDown={!virtualHandRevealed}
+                  style={
+                    {
+                      '--fan-rot': `${(norm * 4).toFixed(2)}deg`,
+                      '--fan-y': `${Math.round(Math.abs(norm) * Math.abs(norm) * 10)}px`,
+                    } as React.CSSProperties
+                  }
+                  onClick={
+                    !virtualHandRevealed
+                      ? () => {
+                          playCardSnap();
+                          runAction(() => revealVirtualHand(room.code, mySeatIndex));
+                        }
+                      : undefined
+                  }
+                />
+              );
+            })}
           </div>
-        )}
+        </div>
+      )}
 
-      {/* Tactile Playing-Card Bid Picker Dock */}
+      {/* Bid Picker Dock */}
       {targetBidSeat !== null && (
         <div className="action-dock">
           <div className="dock-header">
@@ -1278,7 +1527,6 @@ export function TableView({
             )}
           </div>
 
-          {/* In Virtual Mode, if hand is still face-down, show Blind Nil vs Flip Cards cleanly! */}
           {isVirtual && targetBidSeat === mySeatIndex && !virtualHandRevealed ? (
             <div className="nil-row">
               <button
@@ -1344,11 +1592,6 @@ export function TableView({
                     !canBidBlindNil(room, targetBidSeat) ||
                     (isVirtual && targetBidSeat === mySeatIndex && virtualHandRevealed)
                   }
-                  title={
-                    isVirtual && virtualHandRevealed
-                      ? 'Already looked at cards — Blind Nil must be bid face-down'
-                      : undefined
-                  }
                   onClick={() =>
                     runAction(async () => {
                       await submitBid({
@@ -1410,7 +1653,6 @@ export function TableView({
         </div>
       )}
 
-      {/* Waiting on other bidder strip */}
       {room.status === 'bidding' && activeBidderSeat !== null && targetBidSeat === null && (
         <div
           className="action-dock"
@@ -1441,7 +1683,7 @@ export function TableView({
         </div>
       )}
 
-      {/* PHYSICAL MODE: Playing-Card Trick Entry Dock */}
+      {/* PHYSICAL MODE: Trick Entry Dock */}
       {!isVirtual && room.status === 'tricks' && activeTrickSeat !== null && (
         <div className="action-dock">
           <div className="dock-header">
@@ -1505,7 +1747,6 @@ export function TableView({
         </div>
       )}
 
-      {/* Tonight's Game Night Standings Card on Finished Table */}
       {room.status === 'finished' && sessionStandings.length > 0 && (
         <div className="panel-card" style={{ padding: 16 }}>
           <div
@@ -1582,7 +1823,6 @@ export function TableView({
         </div>
       )}
 
-      {/* Host Superpower Controls & Local Preview Phone Switcher */}
       {(isHost || (!isSupabaseConfigured && room.seats.some(Boolean))) && room.status !== 'lobby' && (
         <div className="host-bar">
           {isHost && (
@@ -1642,34 +1882,6 @@ export function TableView({
 
       {showQr && <QrInviteModal roomCode={room.code} onClose={() => setShowQr(false)} />}
       {showScorecard && <ScorecardModal room={room} onClose={() => setShowScorecard(false)} />}
-
-      {/* Last Trick Peek Modal */}
-      {showLastTrick && vs?.lastTrick && (
-        <div className="modal-backdrop" onClick={() => setShowLastTrick(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Previous Trick #{vs.lastTrick.trickNumber}</h2>
-              <button className="icon-btn" onClick={() => setShowLastTrick(false)} aria-label="Close">
-                <X size={18} />
-              </button>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, justifyItems: 'center' }}>
-              {vs.lastTrick.cards.map((p) => (
-                <div key={p.card.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                  <VirtualPlayCard
-                    card={p.card}
-                    size="table"
-                    winner={vs.lastTrick?.winnerSeat === p.seatIndex}
-                  />
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ivory)' }}>
-                    {room.seats[p.seatIndex]?.name}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
