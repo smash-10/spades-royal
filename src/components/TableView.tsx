@@ -9,6 +9,8 @@ import {
   Dices,
   Eye,
   History,
+  Maximize2,
+  Minimize2,
   Play,
   QrCode,
   RefreshCw,
@@ -91,6 +93,9 @@ interface TableViewProps {
   currentProfile: Profile;
   muted?: boolean;
   onToggleMute?: () => void;
+  isFullscreen?: boolean;
+  fullscreenSupported?: boolean;
+  onToggleFullscreen?: () => void;
   onExitTable: () => void;
   onOpenRoomCode: (code: string) => void;
   onSwitchLocalProfile?: (profileId: string) => void;
@@ -174,6 +179,9 @@ export function TableView({
   currentProfile,
   muted,
   onToggleMute,
+  isFullscreen,
+  fullscreenSupported,
+  onToggleFullscreen,
   onExitTable,
   onOpenRoomCode,
   onSwitchLocalProfile,
@@ -711,6 +719,17 @@ export function TableView({
               aria-label={muted ? 'Unmute Sound' : 'Mute Sound'}
             >
               {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+          )}
+          {fullscreenSupported && onToggleFullscreen && (
+            <button
+              type="button"
+              className="icon-btn landscape-only-mute"
+              onClick={onToggleFullscreen}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            >
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
           )}
         </div>

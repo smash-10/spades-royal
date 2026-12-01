@@ -1,6 +1,8 @@
 import {
   Cloud,
   KeyRound,
+  Maximize2,
+  Minimize2,
   PlusCircle,
   Swords,
   Trophy,
@@ -14,6 +16,7 @@ import { CloudSetupModal } from './components/CloudSetupModal';
 import { ProfileModal } from './components/ProfileModal';
 import { StatsHub } from './components/StatsHub';
 import { TableView } from './components/TableView';
+import { useLandscapeFullscreen } from './lib/fullscreen';
 import { isSoundMuted, playSoftTap, setSoundMuted } from './lib/sounds';
 import { DEFAULT_RULES } from './lib/spadesEngine';
 import {
@@ -239,6 +242,8 @@ export function App() {
     [rooms]
   );
 
+  const { isFullscreen, fullscreenSupported, toggleFullscreen } = useLandscapeFullscreen();
+
   const toggleMute = () => {
     const next = !muted;
     setMuted(next);
@@ -260,7 +265,9 @@ export function App() {
   };
 
   return (
-    <div className={`app-shell ${activeRoom && currentProfile ? 'in-table' : ''}`}>
+    <div
+      className={`app-shell ${activeRoom && currentProfile ? 'in-table' : ''} ${isFullscreen ? 'is-fullscreen' : ''}`}
+    >
       {/* Persistent Casino Top Bar */}
       <header className="top-nav">
         <button
@@ -304,6 +311,18 @@ export function App() {
               onClick={() => setFelt('crimson')}
             />
           </div>
+
+          {fullscreenSupported && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            >
+              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </button>
+          )}
 
           <button
             type="button"
@@ -350,6 +369,9 @@ export function App() {
           currentProfile={currentProfile}
           muted={muted}
           onToggleMute={toggleMute}
+          isFullscreen={isFullscreen}
+          fullscreenSupported={fullscreenSupported}
+          onToggleFullscreen={toggleFullscreen}
           onExitTable={handleExitTable}
           onOpenRoomCode={handleOpenRoom}
           onSwitchLocalProfile={!isSupabaseConfigured ? handleSwitchLocalProfile : undefined}

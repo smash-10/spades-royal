@@ -3056,3 +3056,23 @@ button:disabled {
     padding: 6px 12px;
   }
 }
+
+/* ==========================================
+   TRUE FULLSCREEN & EDGE-TO-EDGE LOCKING
+   ========================================== */
+
+:fullscreen,
+::backdrop {
+  background-color: var(--felt-edge);
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .table-page.mode-virtual.phase-playing {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .table-page.mode-virtual.phase-playing .host-bar {
+    display: none;
+  }
+}

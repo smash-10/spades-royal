@@ -1,0 +1,19 @@
+{
+  "name": "Spades Royal — Live Table Portal",
+  "short_name": "Spades Royal",
+  "description": "Real-time multiplayer Spades table scoreboard, virtual deck, and career stats tracker.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#051c12",
+  "theme_color": "#0b281c",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
