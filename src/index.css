@@ -5266,3 +5266,338 @@ button:disabled {
   }
 }
 
+/* ==========================================
+   CRANKED-UP TABLE VIEW TYPOGRAPHY
+   (Extra-large Scores, Bags, Names & Bids — especially Mobile Landscape)
+   ========================================== */
+
+/* On-Table Score & Bags Plaque (Virtual Deck) */
+.sp-felt-score-bags {
+  top: 10px;
+  right: 14px;
+  padding: 8px 16px;
+  gap: 14px;
+  border-radius: 16px;
+  background: rgba(6, 18, 11, 0.86);
+  border: 1.5px solid rgba(244, 214, 132, 0.56);
+}
+
+.sp-fsb-team {
+  gap: 4px;
+}
+
+.sp-fsb-names {
+  font-size: 0.94rem;
+  font-weight: 800;
+  max-width: 175px;
+}
+
+.sp-fsb-pts {
+  font-size: 1.48rem;
+  font-weight: 900;
+}
+
+.sp-fsb-bags {
+  font-size: 1.14rem;
+  font-weight: 900;
+  padding: 3px 10px;
+  border-radius: 9px;
+}
+
+.sp-fsb-divider {
+  height: 44px;
+}
+
+/* Virtual Deck Top Controls, Goal Plaque, Player Names & Bid Pills */
+.sp-ctrl-btn {
+  font-size: 0.96rem;
+  padding: 0 13px;
+}
+
+.sp-goal-plaque {
+  font-size: 0.96rem;
+  padding: 5px 13px;
+}
+
+.sp-won-bid-pill {
+  min-width: 74px;
+  padding: 4px 15px;
+  font-size: 1.2rem;
+}
+
+.sp-me-anchor .sp-won-bid-pill {
+  font-size: 1.24rem;
+  padding: 4px 17px;
+}
+
+.sp-player-name {
+  font-size: 1.06rem;
+  max-width: 136px;
+  padding: 2px 10px;
+}
+
+.sp-turn-banner,
+.sp-winner-pill {
+  font-size: 1.04rem;
+  padding: 6px 16px;
+}
+
+/* Standard / Real Cards / Bidding Table View */
+.scoreboard-marquee .team-names-text {
+  font-size: 1rem;
+}
+
+.scoreboard-marquee .team-bags-pill {
+  font-size: 0.96rem;
+  padding: 3px 10px;
+}
+
+.score-plaque-value {
+  font-size: 1.85rem;
+}
+
+.seat-name-plate {
+  font-size: 1.06rem;
+  padding: 4px 13px;
+  max-width: 156px;
+}
+
+.bid-card-chip,
+.tricks-chip {
+  font-size: 1.02rem;
+  padding: 4px 12px;
+}
+
+.action-dock .dock-title {
+  font-size: 1.14rem;
+}
+
+.nil-btn {
+  font-size: 1.04rem;
+  padding: 12px 14px;
+}
+
+.cnb-val {
+  font-size: 1.26rem;
+}
+
+.center-kicker {
+  font-size: 0.9rem;
+}
+
+.center-headline {
+  font-size: 1.38rem;
+}
+
+.center-sub {
+  font-size: 1rem;
+}
+
+.order-pill {
+  font-size: 0.9rem;
+  padding: 4px 10px;
+}
+
+.team-bid-summary {
+  font-size: 0.96rem;
+}
+
+/* MOBILE LANDSCAPE: BIG, CRYSTAL-CLEAR SCORES, BAGS & TABLE TEXT */
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Virtual Deck On-Table Score & Bags Plaque */
+  .sp-felt-score-bags {
+    top: 6px;
+    right: 10px;
+    padding: 6px 14px;
+    gap: 12px;
+  }
+
+  .sp-fsb-names {
+    font-size: 0.9rem;
+    max-width: 156px;
+  }
+
+  .sp-fsb-row {
+    gap: 8px;
+  }
+
+  .sp-fsb-pts {
+    font-size: 1.38rem;
+  }
+
+  .sp-fsb-bags {
+    font-size: 1.1rem;
+    padding: 3px 9px;
+  }
+
+  .sp-fsb-divider {
+    height: 40px;
+  }
+
+  /* Push side players slightly down so they sit cleanly beneath the larger Score & Bags plaque */
+  .sp-player-left,
+  .sp-player-right {
+    top: 48%;
+  }
+
+  .sp-goal-plaque {
+    top: 6px;
+    left: 10px;
+    font-size: 0.92rem;
+    padding: 4px 11px;
+  }
+
+  .sp-ctrl-btn {
+    font-size: 0.9rem;
+    padding: 0 11px;
+  }
+
+  .sp-won-bid-pill {
+    min-width: 68px;
+    padding: 3px 13px;
+    font-size: 1.14rem;
+  }
+
+  .sp-me-anchor .sp-won-bid-pill {
+    font-size: 1.18rem;
+    padding: 3px 15px;
+  }
+
+  .sp-player-name {
+    font-size: 1rem;
+    max-width: 124px;
+    padding: 1px 9px;
+  }
+
+  .sp-player-top .sp-player-name {
+    font-size: 0.94rem;
+    margin-top: 2px;
+  }
+
+  .sp-turn-banner,
+  .sp-winner-pill {
+    font-size: 0.96rem;
+    padding: 4px 14px;
+  }
+
+  /* Standard / Real Cards / Bidding Inline Landscape Scoreboard */
+  .landscape-inline-scores {
+    gap: 12px;
+    padding: 5px 14px;
+  }
+
+  .lis-team {
+    gap: 7px;
+  }
+
+  .lis-names {
+    font-size: 0.88rem;
+    max-width: 118px;
+    color: var(--ivory);
+  }
+
+  .lis-score {
+    font-size: 1.36rem;
+    font-weight: 900;
+  }
+
+  .lis-bags {
+    font-size: 1.02rem;
+    font-weight: 900;
+    color: #ffe799;
+    background: rgba(245, 218, 136, 0.16);
+    border: 1px solid rgba(245, 218, 136, 0.4);
+    padding: 2px 8px;
+    border-radius: 8px;
+  }
+
+  .lis-sep {
+    font-size: 0.82rem;
+  }
+
+  .lis-solo {
+    font-size: 0.96rem;
+  }
+
+  .lis-solo strong {
+    font-size: 1.14rem;
+  }
+
+  .table-hud .btn-sm,
+  .room-invite-pill,
+  .round-badge {
+    font-size: 0.92rem;
+    padding: 6px 11px;
+  }
+
+  .seat-name-plate {
+    font-size: 1.02rem;
+    max-width: 124px;
+  }
+
+  .bid-card-chip,
+  .tricks-chip {
+    font-size: 0.98rem;
+    padding: 4px 10px;
+  }
+
+  .center-headline {
+    font-size: 1.18rem;
+  }
+
+  .center-sub {
+    font-size: 0.94rem;
+  }
+
+  .nil-btn {
+    font-size: 0.98rem;
+  }
+
+  .cnb-val {
+    font-size: 1.18rem;
+  }
+}
+
+/* MOBILE PORTRAIT: BIGGER SCORES, BAGS & TABLE TEXT */
+@media (max-width: 620px) and (orientation: portrait) {
+  .sp-felt-score-bags {
+    top: 74px;
+    right: 8px;
+    padding: 6px 12px;
+    gap: 10px;
+  }
+
+  .sp-fsb-names {
+    font-size: 0.86rem;
+    max-width: 126px;
+  }
+
+  .sp-fsb-pts {
+    font-size: 1.28rem;
+  }
+
+  .sp-fsb-bags {
+    font-size: 1.04rem;
+    padding: 2px 8px;
+  }
+
+  .sp-goal-plaque {
+    font-size: 0.88rem;
+    padding: 4px 11px;
+  }
+
+  .sp-won-bid-pill {
+    font-size: 1.12rem;
+  }
+
+  .sp-player-name {
+    font-size: 0.98rem;
+  }
+
+  .sp-player-left,
+  .sp-player-right {
+    top: 42%;
+  }
+}
+
+

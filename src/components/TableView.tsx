@@ -55,7 +55,7 @@ import {
   getVisualSeatMapping,
   SEAT_LABELS,
 } from '../lib/spadesEngine';
-import { computeCareerStats } from '../lib/statsEngine';
+import { computeCareerStats, isStatsEligibleRoom, roomHasBot } from '../lib/statsEngine';
 import {
   beginTrickEntry,
   claimSeat,
@@ -737,8 +737,20 @@ export function TableView({
                   .join(' · ')}
           </div>
 
-          <p style={{ margin: '0 0 18px', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            {isTie ? (
+          <p style={{ margin: '0 0 18px', fontSize: '0.94rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            {roomHasBot(room) ? (
+              isTie ? (
+                <>
+                  Scores are currently <strong style={{ color: 'var(--warning)' }}>tied</strong>. Because this table involves a bot, it{' '}
+                  <strong>won&apos;t count toward stats</strong>.
+                </>
+              ) : (
+                <>
+                  <strong style={{ color: 'var(--gold-light)' }}>{previewWinner.label}</strong> will finish ahead on score. Because this table involves a bot, it{' '}
+                  <strong>won&apos;t count toward stats</strong>.
+                </>
+              )
+            ) : isTie ? (
               <>
                 Scores are currently <strong style={{ color: 'var(--warning)' }}>tied</strong>. Ending now will save this as a{' '}
                 <strong>Tie Game</strong> (no wins or losses recorded).
@@ -1725,6 +1737,18 @@ export function TableView({
                         .map((s) => `${room.seats[s]?.name}: ${room.winner?.finalScores[String(s)]}`)
                         .join(' · ')}
                 </div>
+                {roomHasBot(room) && (
+                  <div
+                    style={{
+                      marginTop: 8,
+                      fontSize: '0.88rem',
+                      fontWeight: 700,
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    Unranked table · Bot games don&apos;t count toward stats
+                  </div>
+                )}
 
                 {room.rematch_room_code ? (
                   <button
@@ -2075,10 +2099,10 @@ export function TableView({
             >
               Tonight&apos;s Session Standings
             </div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
               {
                 allRooms.filter(
-                  (r) => r.session_id === room.session_id && r.status === 'finished'
+                  (r) => r.session_id === room.session_id && isStatsEligibleRoom(r)
                 ).length
               }{' '}
               games tonight

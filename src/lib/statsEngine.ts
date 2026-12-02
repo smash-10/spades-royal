@@ -7,13 +7,28 @@ import type {
 } from '../types/spades';
 import { getPartnerSeat, getTeamForSeat } from './spadesEngine';
 
+export function isBotSeat(
+  seat: { isBot?: boolean; profileId: string } | null | undefined
+): boolean {
+  if (!seat) return false;
+  return Boolean(seat.isBot || seat.profileId.startsWith('bot-'));
+}
+
+export function roomHasBot(room: Room): boolean {
+  return room.seats.some((seat) => isBotSeat(seat));
+}
+
+export function isStatsEligibleRoom(room: Room): boolean {
+  return room.status === 'finished' && Boolean(room.winner) && !roomHasBot(room);
+}
+
 export function computeCareerStats(
   finishedRooms: Room[],
   profiles: Profile[],
   sessionIdFilter?: string
 ): PlayerCareerStats[] {
   const rooms = finishedRooms
-    .filter((r) => r.status === 'finished' && r.winner)
+    .filter((r) => isStatsEligibleRoom(r))
     .filter((r) => (!sessionIdFilter ? true : r.session_id === sessionIdFilter))
     .sort((a, b) => new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime());
 
@@ -79,9 +94,6 @@ export function computeCareerStats(
     }
     return entry;
   };
-
-  const isBotSeat = (seat: { isBot?: boolean; profileId: string }) =>
-    Boolean(seat.isBot || seat.profileId.startsWith('bot-'));
 
   for (const room of rooms) {
     const isTie = room.winner?.key === 'TIE';

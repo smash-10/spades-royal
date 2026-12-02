@@ -22,6 +22,7 @@ import { TableView } from './components/TableView';
 import { useLandscapeFullscreen } from './lib/fullscreen';
 import { isSoundMuted, playSoftTap, setSoundMuted } from './lib/sounds';
 import { DEFAULT_RULES } from './lib/spadesEngine';
+import { isStatsEligibleRoom } from './lib/statsEngine';
 import {
   createRoom,
   getRoomByCode,
@@ -415,7 +416,7 @@ export function App() {
                   <span>Live</span>
                 </div>
                 <div className="vip-stat-chip">
-                  <strong>{rooms.filter((r) => r.status === 'finished').length}</strong>
+                  <strong>{rooms.filter((r) => isStatsEligibleRoom(r)).length}</strong>
                   <span>Games</span>
                 </div>
                 <div className="vip-stat-chip">

@@ -1,6 +1,6 @@
 import { Calendar, ChevronDown, ChevronUp, Flame, Handshake, History, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { computeCareerStats } from '../lib/statsEngine';
+import { computeCareerStats, isStatsEligibleRoom } from '../lib/statsEngine';
 import type { GameNightSession, Profile, Room } from '../types/spades';
 import { AvatarBadge } from './AvatarBadge';
 import { ScorecardModal } from './ScorecardModal';
@@ -17,34 +17,34 @@ export function StatsHub({ rooms, profiles, sessions }: StatsHubProps) {
   const [expandedPlayerId, setExpandedPlayerId] = useState<string | null>(null);
   const [inspectRoom, setInspectRoom] = useState<Room | null>(null);
 
+  const rankedRooms = useMemo(() => rooms.filter((r) => isStatsEligibleRoom(r)), [rooms]);
+
   const finishedRooms = useMemo(
     () =>
-      rooms
-        .filter((r) => r.status === 'finished' && r.winner)
-        .filter((r) => (selectedSessionId === 'all' ? true : r.session_id === selectedSessionId)),
-    [rooms, selectedSessionId]
+      rankedRooms.filter((r) =>
+        selectedSessionId === 'all' ? true : r.session_id === selectedSessionId
+      ),
+    [rankedRooms, selectedSessionId]
   );
 
   const sessionsWithGames = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const r of rooms) {
-      if (r.status === 'finished' && r.winner) {
-        counts.set(r.session_id, (counts.get(r.session_id) ?? 0) + 1);
-      }
+    for (const r of rankedRooms) {
+      counts.set(r.session_id, (counts.get(r.session_id) ?? 0) + 1);
     }
     return sessions
       .map((s) => ({ ...s, count: counts.get(s.id) ?? 0 }))
       .filter((s) => s.count > 0);
-  }, [rooms, sessions]);
+  }, [rankedRooms, sessions]);
 
   const stats = useMemo(
     () =>
       computeCareerStats(
-        rooms,
+        rankedRooms,
         profiles,
         selectedSessionId === 'all' ? undefined : selectedSessionId
       ),
-    [rooms, profiles, selectedSessionId]
+    [rankedRooms, profiles, selectedSessionId]
   );
 
   return (
@@ -65,7 +65,7 @@ export function StatsHub({ rooms, profiles, sessions }: StatsHubProps) {
             value={selectedSessionId}
             onChange={(e) => setSelectedSessionId(e.target.value)}
           >
-            <option value="all">All-Time ({rooms.filter((r) => r.status === 'finished').length})</option>
+            <option value="all">All-Time ({rankedRooms.length})</option>
             {sessionsWithGames.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title} ({s.count})
@@ -98,9 +98,9 @@ export function StatsHub({ rooms, profiles, sessions }: StatsHubProps) {
         stats.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '32px 14px', color: 'var(--text-secondary)' }}>
             <div style={{ fontSize: '2rem', marginBottom: 8 }}>♠</div>
-            <div style={{ fontWeight: 800, marginBottom: 4 }}>No games finished yet</div>
-            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              Finish a game to track wins, Nil rates, and partner records.
+            <div style={{ fontWeight: 800, marginBottom: 4 }}>No ranked games finished yet</div>
+            <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+              Finish an all-human game to track wins, Nil rates, and partner records. Games with AI bots don&apos;t count.
             </div>
           </div>
         ) : (
