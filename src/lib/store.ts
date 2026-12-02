@@ -7,6 +7,7 @@ import type {
   RoomRules,
   SeatIndex,
   SeatPlayer,
+  TableQuickMessage,
   VirtualState,
 } from '../types/spades';
 import { hashPin } from './avatars';
@@ -56,13 +57,14 @@ function generateRoomCode(): string {
 }
 
 /**
- * Transparently pack/unpack virtual_state inside team_names._virtual for Postgres
- * so Virtual Deck works immediately with zero Supabase SQL migrations!
+ * Transparently pack/unpack virtual_state & last_message inside team_names JSONB
+ * so Virtual Deck & Live Quick Messages work immediately with zero Supabase SQL migrations!
  */
 interface RawDbTeamNames {
   A: string;
   B: string;
   _virtual?: VirtualState | null;
+  _msg?: TableQuickMessage | null;
 }
 
 function packTeamNames(room: Room): RawDbTeamNames {
@@ -70,16 +72,19 @@ function packTeamNames(room: Room): RawDbTeamNames {
     A: room.team_names.A,
     B: room.team_names.B,
     ...(room.virtual_state ? { _virtual: room.virtual_state } : {}),
+    ...(room.last_message ? { _msg: room.last_message } : {}),
   };
 }
 
 function hydrateRoom(raw: Room & { team_names?: RawDbTeamNames }): Room {
   const tn = raw.team_names ?? { A: 'Gold Team (N/S)', B: 'Ivory Team (E/W)' };
   const virtualState = raw.virtual_state ?? tn._virtual ?? null;
+  const lastMessage = raw.last_message ?? tn._msg ?? null;
   return {
     ...raw,
     team_names: { A: tn.A, B: tn.B },
     virtual_state: virtualState,
+    last_message: lastMessage,
   };
 }
 
@@ -976,6 +981,35 @@ export async function createRematch(
     [newRoom, ...rooms.map((r) => (r.id === prevRoom.id ? updatedPrev : r))]
   );
   return newRoom;
+}
+
+export async function sendTableMessage(params: {
+  roomCode: string;
+  seatIndex: SeatIndex;
+  profile: Profile;
+  text: string;
+  emoji?: string;
+  isEmojiOnly?: boolean;
+}): Promise<Room> {
+  const room = await getRoomByCode(params.roomCode);
+  if (!room) throw new Error('Room not found.');
+
+  const msg: TableQuickMessage = {
+    id: uuid(),
+    seatIndex: params.seatIndex,
+    senderProfileId: params.profile.id,
+    senderName: params.profile.name,
+    senderAvatar: params.profile.avatar,
+    text: params.text,
+    emoji: params.emoji,
+    isEmojiOnly: Boolean(params.isEmojiOnly),
+    sentAt: Date.now(),
+  };
+
+  return saveRoom({
+    ...room,
+    last_message: msg,
+  });
 }
 
 // ==========================================

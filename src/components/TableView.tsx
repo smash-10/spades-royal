@@ -10,6 +10,7 @@ import {
   Eye,
   History,
   Maximize2,
+  MessageCircle,
   Minimize2,
   Play,
   QrCode,
@@ -28,6 +29,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   playBaggedSound,
   playCardSnap,
+  playChatPop,
   playChipSound,
   playDealChime,
   playNilMade,
@@ -63,6 +65,7 @@ import {
   revealVirtualHand,
   rotateLobbyDealer,
   scoreCurrentRound,
+  sendTableMessage,
   startGame,
   submitBid,
   submitTricks,
@@ -78,11 +81,12 @@ import {
   getLegalCards,
   SUIT_SYMBOL,
 } from '../lib/virtualDeck';
-import type { Profile, Room, RoundEvent, SeatIndex } from '../types/spades';
+import type { Profile, Room, RoundEvent, SeatIndex, TableQuickMessage } from '../types/spades';
 import { AvatarBadge } from './AvatarBadge';
 import { CenterTrickFan, MiniCardFan, PlayingCardNumButton } from './CardProps';
 import { CelebrationBurst } from './CelebrationBurst';
 import { QrInviteModal } from './QrInviteModal';
+import { QuickChatPicker, TableSpeechBubble } from './QuickChat';
 import { ScorecardModal } from './ScorecardModal';
 import { VirtualPlayCard } from './VirtualPlayCard';
 
@@ -191,6 +195,8 @@ export function TableView({
   const [showQr, setShowQr] = useState(false);
   const [showScorecard, setShowScorecard] = useState(false);
   const [showLastTrick, setShowLastTrick] = useState(false);
+  const [showQuickChat, setShowQuickChat] = useState(false);
+  const [activeChatMsg, setActiveChatMsg] = useState<TableQuickMessage | null>(null);
   const [proxySeat, setProxySeat] = useState<SeatIndex | null>(null);
   const [hostEditingBidSeat, setHostEditingBidSeat] = useState<SeatIndex | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -202,11 +208,37 @@ export function TableView({
   const [burst, setBurst] = useState<{ key: string; intensity: 'normal' | 'victory' } | null>(null);
 
   const lastTapRef = useRef<{ cardId: string; ts: number } | null>(null);
+  const lastShownMsgIdRef = useRef<string | null>(room.last_message?.id ?? null);
+  const chatTimerRef = useRef<number | null>(null);
   const prevRoundCountRef = useRef<number>(room.rounds.length);
   const prevBidCountRef = useRef<number>(Object.keys(room.current_bids).length);
   const prevStatusRef = useRef<string>(room.status);
   const prevTrickLenRef = useRef<number>(room.virtual_state?.currentTrick.length ?? 0);
   const prevSpadesBrokenRef = useRef<boolean>(room.virtual_state?.spadesBroken ?? false);
+
+  // Display incoming live table messages for exactly 4 seconds with a pop chime
+  useEffect(() => {
+    const msg = room.last_message;
+    if (!msg) return;
+    if (msg.id === lastShownMsgIdRef.current) return;
+    lastShownMsgIdRef.current = msg.id;
+
+    // Skip stale messages older than 12s (e.g. if rejoining a room later)
+    if (Date.now() - msg.sentAt > 12000) return;
+
+    playChatPop();
+    setActiveChatMsg(msg);
+    if (chatTimerRef.current) window.clearTimeout(chatTimerRef.current);
+    chatTimerRef.current = window.setTimeout(() => {
+      setActiveChatMsg(null);
+    }, 4000);
+  }, [room.last_message]);
+
+  useEffect(() => {
+    return () => {
+      if (chatTimerRef.current) window.clearTimeout(chatTimerRef.current);
+    };
+  }, []);
 
   const isVirtual = room.rules.tableType === 'virtual';
   const vs = room.virtual_state ?? null;
@@ -576,6 +608,28 @@ export function TableView({
   const oppTeamKey = myTeamKey === 'A' ? 'B' : 'A';
   const queuedCardObj = myHand.find((c) => c.id === queuedCardId) ?? null;
 
+  const activeChatSlot: 'top' | 'left' | 'right' | 'bottom' | null = useMemo(() => {
+    if (!activeChatMsg) return null;
+    if (activeChatMsg.seatIndex === visualSeats.top) return 'top';
+    if (activeChatMsg.seatIndex === visualSeats.left) return 'left';
+    if (activeChatMsg.seatIndex === visualSeats.right) return 'right';
+    return 'bottom';
+  }, [activeChatMsg, visualSeats]);
+
+  const handleSendQuickMessage = (text: string, emoji: string, isEmojiOnly = false) => {
+    setShowQuickChat(false);
+    const seatIdx = mySeatIndex ?? 0;
+    // Show immediately on sender's screen too for zero perceived latency
+    sendTableMessage({
+      roomCode: room.code,
+      seatIndex: seatIdx,
+      profile: currentProfile,
+      text,
+      emoji,
+      isEmojiOnly,
+    }).catch(() => {});
+  };
+
   // ==========================================
   // DEDICATED SPADES PLUS FULL-BLEED VIRTUAL PLAY TABLE
   // (Directly inspired by classic Spades Plus layout!)
@@ -585,13 +639,14 @@ export function TableView({
       const seat = room.seats[seatIdx];
       if (!seat) return null;
       const isTurn = !vs.trickComplete && vs.turnSeat === seatIdx;
+      const isSpeaking = activeChatMsg?.seatIndex === seatIdx;
       const isDealer = room.dealer_seat === seatIdx;
       const team = getTeamForSeat(seatIdx);
       const isMyTeam = room.mode === 'partners' ? team === myTeamKey : false;
 
       return (
-        <div className={`sp-player sp-player-${pos} ${isTurn ? 'active-turn' : ''}`}>
-          <div className={`sp-avatar-ring ${isMyTeam ? 'team-mine' : 'team-opp'} ${isTurn ? 'turn-glow' : ''}`}>
+        <div className={`sp-player sp-player-${pos} ${isTurn ? 'active-turn' : ''} ${isSpeaking ? 'speaking' : ''}`}>
+          <div className={`sp-avatar-ring ${isMyTeam ? 'team-mine' : 'team-opp'} ${isTurn ? 'turn-glow' : ''} ${isSpeaking ? 'speak-glow' : ''}`}>
             <AvatarBadge avatarId={seat.avatar} size="md" />
             {isDealer && <span className="sp-dealer-puck">D</span>}
           </div>
@@ -676,6 +731,16 @@ export function TableView({
               )}
             </button>
 
+            <button
+              type="button"
+              className="sp-ctrl-icon chat-btn"
+              onClick={() => setShowQuickChat((v) => !v)}
+              title="Send Quick Table Message"
+              aria-label="Send Quick Table Message"
+            >
+              <MessageCircle size={17} />
+            </button>
+
             {vs.lastTrick && (
               <button
                 type="button"
@@ -725,7 +790,6 @@ export function TableView({
         {/* Main Lush Emerald Felt Play Surface */}
         <div className="sp-table-rail">
           <div className="sp-felt">
-            {/* Subtle top-left info plaque matching reference "Final Pts: -250 / 100" */}
             <div className="sp-goal-plaque tabular">
               <span>Goal: {room.rules.targetScore}</span>
               <span>·</span>
@@ -739,11 +803,16 @@ export function TableView({
             {error && <div className="sp-floating-error">{error}</div>}
             {queueNotice && <div className="sp-floating-notice">{queueNotice}</div>}
 
+            {/* Live Seat-Anchored Speech Bubble (Auto-dismisses after 4 seconds!) */}
+            {activeChatMsg && activeChatSlot && (
+              <TableSpeechBubble message={activeChatMsg} slot={activeChatSlot} />
+            )}
+
             {/* Left & Right Opponents */}
             {renderSpAvatar(visualSeats.left, 'left')}
             {renderSpAvatar(visualSeats.right, 'right')}
 
-            {/* Center Played Cards Cluster (Big, tilted Spades Plus cards!) */}
+            {/* Center Played Cards Cluster */}
             <div className="sp-center-stage">
               <div className="sp-played-cluster">
                 {(['left', 'top', 'right', 'bottom'] as const).map((slot) => {
@@ -822,12 +891,12 @@ export function TableView({
               </div>
             )}
 
-            {/* Bottom-Center Compact Self Avatar + Won/Bid Pill (matches Spades Plus 0/9 anchor!) */}
+            {/* Bottom-Center Compact Self Avatar + Won/Bid Pill */}
             {mySeat && mySeatIndex !== null && (
               <div className="sp-me-anchor">
                 {isMyDealer && <span className="sp-me-dealer">D</span>}
                 <div className="sp-won-bid-pill team-mine tabular">{formatWonBidPill(mySeatIndex)}</div>
-                <div className={`sp-me-ring ${isMyVirtualPlayTurn ? 'turn-glow' : ''}`}>
+                <div className={`sp-me-ring ${isMyVirtualPlayTurn ? 'turn-glow' : ''} ${activeChatMsg?.seatIndex === mySeatIndex ? 'speak-glow' : ''}`}>
                   <AvatarBadge avatarId={mySeat.avatar} size="sm" />
                 </div>
               </div>
@@ -835,6 +904,12 @@ export function TableView({
           </div>
         </div>
 
+        {showQuickChat && (
+          <QuickChatPicker
+            onSendMessage={handleSendQuickMessage}
+            onClose={() => setShowQuickChat(false)}
+          />
+        )}
         {showQr && <QrInviteModal roomCode={room.code} onClose={() => setShowQr(false)} />}
         {showScorecard && <ScorecardModal room={room} onClose={() => setShowScorecard(false)} />}
 
@@ -865,7 +940,7 @@ export function TableView({
                       size="table"
                       winner={vs.lastTrick?.winnerSeat === p.seatIndex}
                     />
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--ivory)' }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--ivory)' }}>
                       {room.seats[p.seatIndex]?.name}
                     </span>
                   </div>
@@ -1096,6 +1171,14 @@ export function TableView({
           <button
             type="button"
             className="btn btn-surface btn-sm"
+            onClick={() => setShowQuickChat((v) => !v)}
+            title="Send Quick Table Message"
+          >
+            <MessageCircle size={15} /> Chat
+          </button>
+          <button
+            type="button"
+            className="btn btn-surface btn-sm"
             onClick={() => setShowScorecard(true)}
           >
             <ClipboardList size={15} /> Scores
@@ -1219,6 +1302,10 @@ export function TableView({
             aria-hidden="true"
             className="felt-crest-art"
           />
+
+          {activeChatMsg && activeChatSlot && (
+            <TableSpeechBubble message={activeChatMsg} slot={activeChatSlot} />
+          )}
 
           {renderSeatPod(visualSeats.top, 'top')}
           {renderSeatPod(visualSeats.left, 'left')}
@@ -1913,6 +2000,12 @@ export function TableView({
         </div>
       )}
 
+      {showQuickChat && (
+        <QuickChatPicker
+          onSendMessage={handleSendQuickMessage}
+          onClose={() => setShowQuickChat(false)}
+        />
+      )}
       {showQr && <QrInviteModal roomCode={room.code} onClose={() => setShowQr(false)} />}
       {showScorecard && <ScorecardModal room={room} onClose={() => setShowScorecard(false)} />}
     </div>

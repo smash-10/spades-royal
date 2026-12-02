@@ -3979,3 +3979,374 @@ button:disabled {
     transform: translateY(-18px) scale(1.06) !important;
   }
 }
+
+/* ==========================================
+   BIGGER BIDS & PLAYER NAMES + QUICK CHAT BUBBLES
+   ========================================== */
+
+/* Boosted Player Names & Bid Pills across all screens */
+.sp-won-bid-pill {
+  min-width: 68px;
+  padding: 3px 14px;
+  font-size: 1.06rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.sp-me-anchor .sp-won-bid-pill {
+  font-size: 1.1rem;
+  padding: 4px 16px;
+}
+
+.sp-player-name {
+  font-size: 0.94rem;
+  font-weight: 800;
+  max-width: 112px;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(5, 16, 9, 0.55);
+}
+
+.seat-name-plate {
+  font-size: 0.92rem;
+  padding: 4px 12px;
+  max-width: 146px;
+}
+
+.bid-card-chip,
+.tricks-chip {
+  font-size: 0.88rem;
+  padding: 4px 11px;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .sp-won-bid-pill {
+    min-width: 64px;
+    padding: 2px 12px;
+    font-size: 1rem;
+  }
+
+  .sp-player-name {
+    font-size: 0.88rem;
+    max-width: 104px;
+  }
+
+  .sp-player-top .sp-player-name {
+    display: block;
+    font-size: 0.82rem;
+    margin-top: 1px;
+  }
+
+  .seat-name-plate {
+    font-size: 0.94rem;
+    max-width: 112px;
+  }
+
+  .bid-card-chip,
+  .tricks-chip {
+    font-size: 0.86rem;
+    padding: 3px 9px;
+  }
+}
+
+/* Highlight speaking player's avatar */
+.sp-avatar-ring.speak-glow,
+.sp-me-ring.speak-glow {
+  box-shadow: 0 0 0 4px var(--gold-light), 0 0 28px rgba(245, 218, 136, 0.95);
+}
+
+.sp-ctrl-icon.chat-btn {
+  background: linear-gradient(180deg, #3288e6 0%, #1956a3 100%);
+  border-color: rgba(182, 224, 255, 0.72);
+}
+
+/* ==========================================
+   QUICK CHAT PICKER POPOVER
+   ========================================== */
+
+.qchat-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  background: rgba(2, 8, 5, 0.52);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.qchat-popover {
+  width: min(94vw, 430px);
+  background: var(--surface-elevated);
+  border: 1.5px solid var(--gold-bright);
+  border-radius: 20px;
+  padding: 14px 16px 16px;
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.65);
+}
+
+.qchat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--gold-light);
+}
+
+.qchat-emoji-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.qchat-emoji-btn {
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-subtle);
+  font-size: 1.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.14s ease, border-color 0.14s ease;
+}
+
+.qchat-emoji-btn:hover {
+  transform: scale(1.14);
+  background: rgba(245, 218, 136, 0.22);
+  border-color: var(--gold-bright);
+}
+
+.qchat-msg-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.qchat-msg-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid var(--border-subtle);
+  color: var(--ivory);
+  font-size: 0.88rem;
+  font-weight: 700;
+  transition: transform 0.13s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.qchat-msg-btn:hover {
+  border-color: var(--gold-bright);
+  background: rgba(245, 218, 136, 0.18);
+  transform: translateY(-1px);
+}
+
+.qchat-msg-emoji {
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+/* ==========================================
+   SEAT-ANCHORED LIVE SPEECH BUBBLES (4-SECOND LIFECYCLE)
+   ========================================== */
+
+.table-speech-bubble {
+  position: absolute;
+  z-index: 42;
+  max-width: 240px;
+  padding: 9px 14px 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #f7f0de 100%);
+  color: #161410;
+  border: 2.5px solid var(--gold-main);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.56);
+  pointer-events: none;
+  animation: speechLifecycle 4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.table-speech-bubble.emoji-only {
+  padding: 7px 16px 8px;
+  text-align: center;
+}
+
+/* Directional speech tails pointing straight at the sender's avatar */
+.table-speech-bubble::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #f8f2e2;
+  border-right: 2.5px solid var(--gold-main);
+  border-bottom: 2.5px solid var(--gold-main);
+}
+
+/* Top seat (Partner): sits right below partner avatar, tail pointing UP */
+.table-speech-bubble.slot-top {
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.table-speech-bubble.slot-top::after {
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-135deg);
+  background: #ffffff;
+}
+
+/* Left seat: sits to the right of left avatar, tail pointing LEFT */
+.table-speech-bubble.slot-left {
+  left: 112px;
+  top: 26%;
+}
+
+.table-speech-bubble.slot-left::after {
+  left: -9px;
+  top: 22px;
+  transform: rotate(135deg);
+}
+
+/* Right seat: sits to the left of right avatar, tail pointing RIGHT */
+.table-speech-bubble.slot-right {
+  right: 112px;
+  top: 26%;
+}
+
+.table-speech-bubble.slot-right::after {
+  right: -9px;
+  top: 22px;
+  transform: rotate(-45deg);
+}
+
+/* Bottom seat (You): floats cleanly above your hand, tail pointing DOWN */
+.table-speech-bubble.slot-bottom {
+  bottom: 138px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.table-speech-bubble.slot-bottom::after {
+  bottom: -9px;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.tsb-sender {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #8c5d0c;
+  margin-bottom: 3px;
+}
+
+.tsb-sender .avatar-badge-outer {
+  width: 20px !important;
+  height: 20px !important;
+  padding: 1.5px !important;
+}
+
+.tsb-sender .avatar-badge-inner {
+  font-size: 0.68rem !important;
+}
+
+.tsb-body {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #161410;
+  line-height: 1.2;
+}
+
+.tsb-inline-emoji {
+  font-size: 1.25rem;
+}
+
+.tsb-big-emoji {
+  font-size: 2.8rem;
+  line-height: 1.05;
+  animation: emojiBounce 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes emojiBounce {
+  0% {
+    transform: scale(0.4) rotate(-14deg);
+  }
+  60% {
+    transform: scale(1.22) rotate(8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes speechLifecycle {
+  0% {
+    opacity: 0;
+    scale: 0.72;
+  }
+  9% {
+    opacity: 1;
+    scale: 1.04;
+  }
+  14% {
+    opacity: 1;
+    scale: 1;
+  }
+  87% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .qchat-popover {
+    width: min(92vw, 520px);
+    padding: 10px 14px 12px;
+  }
+
+  .qchat-emoji-btn {
+    height: 40px;
+    font-size: 1.45rem;
+  }
+
+  .qchat-msg-btn {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+
+  .table-speech-bubble.slot-top {
+    top: 40px;
+  }
+
+  .table-speech-bubble.slot-left {
+    left: 96px;
+    top: 20%;
+  }
+
+  .table-speech-bubble.slot-right {
+    right: 96px;
+    top: 20%;
+  }
+
+  .table-speech-bubble.slot-bottom {
+    bottom: 122px;
+  }
+}

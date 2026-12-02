@@ -61,6 +61,11 @@ export function playSoftTap(): void {
   tone(520, 0.06, 'triangle', 0.05);
 }
 
+export function playChatPop(): void {
+  tone(660, 0.07, 'sine', 0.055, 0);
+  tone(990, 0.09, 'triangle', 0.05, 0.045);
+}
+
 export function playCardSnap(): void {
   tone(320, 0.055, 'triangle', 0.075, 0);
   tone(860, 0.04, 'sine', 0.04, 0.012);

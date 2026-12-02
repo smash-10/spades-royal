@@ -152,6 +152,18 @@ export interface WinnerInfo {
   finalScores: ScoreMap;
 }
 
+export interface TableQuickMessage {
+  id: string;
+  seatIndex: SeatIndex;
+  senderProfileId: string;
+  senderName: string;
+  senderAvatar: string;
+  text: string;
+  emoji?: string;
+  isEmojiOnly?: boolean;
+  sentAt: number;
+}
+
 export interface Room {
   id: string;
   code: string;
@@ -168,6 +180,7 @@ export interface Room {
   rounds: RoundRecord[];
   team_names: { A: string; B: string };
   virtual_state?: VirtualState | null;
+  last_message?: TableQuickMessage | null;
   winner: WinnerInfo | null;
   rematch_room_code: string | null;
   created_at: string;
