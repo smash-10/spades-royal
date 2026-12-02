@@ -5780,17 +5780,63 @@ button:disabled {
   }
 }
 
-/* MOBILE PORTRAIT: Zero-Overlap Center Below Score & Bags Plaque */
+/* MOBILE PORTRAIT: Symmetrical, Centered Score/Bags & Zero-Overlap Layout */
 @media (max-width: 620px) and (orientation: portrait) {
+  /* Clean vertical rhythm: Top Player -> Goal Pill -> Centered Score & Bags -> Open Play Area */
+  .sp-goal-plaque {
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.86rem;
+    padding: 4px 12px;
+    white-space: nowrap;
+  }
+
+  .sp-felt-score-bags {
+    top: 110px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: calc(100% - 20px);
+    max-width: 372px;
+    justify-content: space-evenly;
+    padding: 7px 12px;
+    gap: 10px;
+  }
+
+  .sp-fsb-team {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sp-fsb-names {
+    font-size: 0.86rem;
+    max-width: 146px;
+  }
+
+  .sp-fsb-pts {
+    font-size: 1.3rem;
+  }
+
+  .sp-fsb-bags {
+    font-size: 1.04rem;
+    padding: 2px 8px;
+  }
+
+  .sp-fsb-divider {
+    height: 38px;
+  }
+
+  /* Played cards centered comfortably in the open green felt below Score & Bags */
   .sp-center-stage {
-    top: 46%;
-    gap: 4px;
+    top: 50%;
+    gap: 8px;
     z-index: 17;
   }
 
   .sp-played-cluster {
-    width: 244px;
-    height: 152px;
+    width: 242px;
+    height: 146px;
   }
 
   .sp-played-card .vcard-table {
@@ -5821,6 +5867,24 @@ button:disabled {
     bottom: 0;
   }
 
+  .sp-turn-prompt {
+    font-size: 0.84rem;
+    padding: 4px 12px;
+  }
+
+  .sp-player-left,
+  .sp-player-right {
+    top: 46%;
+  }
+
+  .sp-hand-area {
+    bottom: max(46px, calc(40px + env(safe-area-inset-bottom)));
+  }
+
+  .sp-me-anchor {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+
   .sp-hand-fan .vcard-hand {
     width: 64px;
     height: 92px;
@@ -5841,11 +5905,6 @@ button:disabled {
   .sp-hand-fan .vcard-hand .vcard-center {
     font-size: 2rem;
     transform: translate(8px, 12px);
-  }
-
-  .sp-player-left,
-  .sp-player-right {
-    top: 46%;
   }
 }
 
