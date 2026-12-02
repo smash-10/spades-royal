@@ -5600,4 +5600,254 @@ button:disabled {
   }
 }
 
+/* ==========================================
+   UNOBSTRUCTED CARD CLEARANCE GEOMETRY
+   (Keeps all 4 played cards & hand 100% visible with zero overlap against
+    top player names, Score & Bags plaque, or bottom hand — preserving text sizes)
+   ========================================== */
+
+/* Desktop & Tablet: give played cards generous breathing room below top plaque & partner */
+.sp-center-stage {
+  top: 47%;
+  gap: 6px;
+  z-index: 17;
+}
+
+.sp-played-cluster {
+  width: min(54vw, 430px);
+  height: 194px;
+}
+
+.sp-played-card .vcard-table {
+  width: clamp(72px, 9.4vw, 96px);
+  height: clamp(100px, 22vh, 132px);
+}
+
+.sp-played-card .vcard-table .vcard-corner.top strong {
+  font-size: clamp(1.32rem, 2.2vw, 1.7rem);
+}
+
+.sp-played-card .vcard-table .vcard-corner.top span {
+  font-size: clamp(1.18rem, 1.9vw, 1.5rem);
+}
+
+.sp-played-card .vcard-table .vcard-center {
+  font-size: clamp(2.1rem, 3.6vw, 3rem);
+}
+
+.sp-played-card.sp-slot-top {
+  left: 44%;
+  top: 0;
+  transform: translateX(-50%) rotate(-2deg);
+}
+
+.sp-played-card.sp-slot-bottom {
+  left: 56%;
+  bottom: 0;
+  transform: translateX(-50%) rotate(2deg);
+}
+
+.sp-hand-fan .vcard-hand {
+  width: clamp(70px, 9vw, 102px);
+  height: clamp(104px, 21vh, 142px);
+}
+
+/* MOBILE LANDSCAPE: Zero-Overlap Open Felt Center */
+@media (orientation: landscape) and (max-height: 560px) {
+  .sp-center-stage {
+    top: 47%;
+    gap: 3px;
+    z-index: 17;
+  }
+
+  .sp-played-cluster {
+    width: min(58vw, 410px);
+    height: 108px;
+  }
+
+  .sp-played-card .vcard-table {
+    width: clamp(56px, 7.6vw, 72px);
+    height: clamp(76px, 20.5vh, 92px);
+    border-radius: 9px;
+  }
+
+  .sp-played-card .vcard-table .vcard-corner.top {
+    top: 4px;
+    left: 5px;
+  }
+
+  .sp-played-card .vcard-table .vcard-corner.top strong {
+    font-size: 1.26rem;
+  }
+
+  .sp-played-card .vcard-table .vcard-corner.top span {
+    font-size: 1.1rem;
+  }
+
+  .sp-played-card .vcard-table .vcard-center {
+    font-size: 1.9rem;
+    transform: translate(6px, 10px);
+  }
+
+  .sp-played-card.sp-slot-left {
+    left: 0;
+    top: 52%;
+    transform: translateY(-50%) rotate(-7deg);
+  }
+
+  .sp-played-card.sp-slot-right {
+    right: 0;
+    top: 52%;
+    transform: translateY(-50%) rotate(7deg);
+  }
+
+  .sp-played-card.sp-slot-top {
+    top: 0;
+    left: 42%;
+    transform: translateX(-50%) rotate(-2deg);
+  }
+
+  .sp-played-card.sp-slot-bottom {
+    bottom: -4px;
+    left: 58%;
+    transform: translateX(-50%) rotate(2deg);
+  }
+
+  .sp-status-chip-wrap {
+    min-height: 22px;
+  }
+
+  .sp-turn-prompt {
+    padding: 3px 12px;
+    font-size: 0.86rem;
+  }
+
+  /* Compact, crisp fanned hand that leaves generous open felt for all 4 played cards */
+  .sp-hand-area {
+    bottom: 0;
+    padding: 0 max(8px, env(safe-area-inset-right)) 2px max(8px, env(safe-area-inset-left));
+  }
+
+  .sp-hand-fan .vcard-hand {
+    width: clamp(62px, 9vw, 86px);
+    height: clamp(88px, 27vh, 112px);
+    border-radius: 10px;
+  }
+
+  .sp-hand-fan .vcard-hand + .vcard-hand {
+    margin-left: clamp(-24px, -2.5vw, -12px);
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top {
+    top: 4px;
+    left: 4px;
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top strong {
+    font-size: clamp(1.38rem, 2.7vw, 1.72rem);
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top span {
+    font-size: clamp(1.2rem, 2.3vw, 1.5rem);
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-center {
+    font-size: clamp(1.9rem, 3.4vw, 2.55rem);
+    transform: translate(9px, 13px);
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-center.ace-spade {
+    font-size: clamp(2.2rem, 3.8vw, 2.9rem);
+  }
+
+  .sp-hand-fan .vcard-hand.selected {
+    transform: translateY(calc(var(--fan-y, 0px) - 14px)) rotate(0deg) scale(1.04) !important;
+  }
+
+  .sp-hand-fan .vcard-hand.queued {
+    transform: translateY(calc(var(--fan-y, 0px) - 22px)) rotate(0deg) scale(1.06) !important;
+  }
+
+  /* Keep side players cleanly framed beside the played cards & below the Score/Bags plaque */
+  .sp-player-left,
+  .sp-player-right {
+    top: 50%;
+  }
+
+  /* Keep bottom self-pill cleanly above phone gesture bar */
+  .sp-me-anchor {
+    bottom: max(5px, env(safe-area-inset-bottom));
+  }
+}
+
+/* MOBILE PORTRAIT: Zero-Overlap Center Below Score & Bags Plaque */
+@media (max-width: 620px) and (orientation: portrait) {
+  .sp-center-stage {
+    top: 46%;
+    gap: 4px;
+    z-index: 17;
+  }
+
+  .sp-played-cluster {
+    width: 244px;
+    height: 152px;
+  }
+
+  .sp-played-card .vcard-table {
+    width: 62px;
+    height: 88px;
+    border-radius: 9px;
+  }
+
+  .sp-played-card .vcard-table .vcard-corner.top strong {
+    font-size: 1.28rem;
+  }
+
+  .sp-played-card .vcard-table .vcard-corner.top span {
+    font-size: 1.12rem;
+  }
+
+  .sp-played-card .vcard-table .vcard-center {
+    font-size: 1.95rem;
+  }
+
+  .sp-played-card.sp-slot-top {
+    left: 44%;
+    top: 0;
+  }
+
+  .sp-played-card.sp-slot-bottom {
+    left: 56%;
+    bottom: 0;
+  }
+
+  .sp-hand-fan .vcard-hand {
+    width: 64px;
+    height: 92px;
+  }
+
+  .sp-hand-fan .vcard-hand + .vcard-hand {
+    margin-left: -15px;
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top strong {
+    font-size: 1.42rem;
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-corner.top span {
+    font-size: 1.24rem;
+  }
+
+  .sp-hand-fan .vcard-hand .vcard-center {
+    font-size: 2rem;
+    transform: translate(8px, 12px);
+  }
+
+  .sp-player-left,
+  .sp-player-right {
+    top: 46%;
+  }
+}
+
+
 
