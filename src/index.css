@@ -6169,6 +6169,56 @@ button:disabled {
   }
 }
 
+/* ==========================================
+   PORTRAIT FELT-ARENA SYMMETRICAL CENTERING FIX
+   (Prevents wide Victory/Lobby/Bidding center cards from pushing the right seat
+    off-screen or appearing off-center on narrow portrait phones)
+   ========================================== */
+
+@media (max-width: 560px) and (orientation: portrait) {
+  .felt-arena {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas:
+      'top top'
+      'left right'
+      'center center'
+      'bottom bottom';
+    align-items: center;
+    justify-items: center;
+    gap: 12px 10px;
+    padding: 16px 12px;
+    min-height: 0;
+  }
+
+  .felt-arena .seat-slot-left {
+    justify-self: start;
+    padding-left: 4px;
+  }
+
+  .felt-arena .seat-slot-right {
+    justify-self: end;
+    padding-right: 4px;
+  }
+
+  .felt-arena .table-center-stage {
+    width: 100%;
+    max-width: 344px;
+    margin: 2px auto;
+  }
+
+  .felt-arena .center-pill-card {
+    width: 100%;
+    max-width: 100%;
+    padding: 16px 16px;
+  }
+
+  .felt-arena .seat-pod {
+    max-width: 152px;
+  }
+}
+
+
 
 
 
