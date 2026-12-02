@@ -218,6 +218,7 @@ export function TableView({
   const [busy, setBusy] = useState(false);
   const [banners, setBanners] = useState<ActiveBanner[]>([]);
   const [burst, setBurst] = useState<{ key: string; intensity: 'normal' | 'victory' } | null>(null);
+  const [trickSweeping, setTrickSweeping] = useState(false);
 
   const lastTapRef = useRef<{ cardId: string; ts: number } | null>(null);
   const lastShownMsgIdRef = useRef<string | null>(room.last_message?.id ?? null);
@@ -457,14 +458,26 @@ export function TableView({
     };
   }, []);
 
+  // Virtual Mode: Slide all 4 cards toward the winning player's side of the table once trick completes
+  useEffect(() => {
+    if (!isVirtual || room.status !== 'playing' || !vs?.trickComplete || vs.trickWinnerSeat === null) {
+      setTrickSweeping(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setTrickSweeping(true);
+    }, 580);
+    return () => window.clearTimeout(timer);
+  }, [isVirtual, room.status, vs?.trickComplete, vs?.trickNumber, vs?.trickWinnerSeat]);
+
   // Virtual Mode: Bot AI & Trick Sweep Automation (strictly honors clockwise turn order!)
   useEffect(() => {
     if (!isVirtual || !vs) return;
 
-    // 1. Trick sweep: Host sweeps smoothly at 1.15s; backup at 3.0s if host phone sleeps!
+    // 1. Trick sweep: Host collects at 1.3s (right after the 4-card slide finishes); backup at 3.0s if host phone sleeps!
     if (room.status === 'playing' && vs.trickComplete) {
       if (!isHost && mySeatIndex === null) return;
-      const delay = isHost ? 1150 : 3000;
+      const delay = isHost ? 1300 : 3000;
       const timer = window.setTimeout(() => {
         collectCompletedTrick(room.code).catch(() => {});
       }, delay);
@@ -793,17 +806,31 @@ export function TableView({
   // (Directly inspired by classic Spades Plus layout!)
   // ==========================================
   if (isVirtual && room.status === 'playing' && vs) {
+    const trickWinnerSlot: 'top' | 'left' | 'right' | 'bottom' | null =
+      vs.trickComplete && vs.trickWinnerSeat !== null
+        ? visualSeats.top === vs.trickWinnerSeat
+          ? 'top'
+          : visualSeats.left === vs.trickWinnerSeat
+            ? 'left'
+            : visualSeats.right === vs.trickWinnerSeat
+              ? 'right'
+              : 'bottom'
+        : null;
+
     const renderSpAvatar = (seatIdx: SeatIndex, pos: 'top' | 'left' | 'right') => {
       const seat = room.seats[seatIdx];
       if (!seat) return null;
       const isTurn = !vs.trickComplete && vs.turnSeat === seatIdx;
+      const isTrickWinner = vs.trickComplete && vs.trickWinnerSeat === seatIdx;
       const isSpeaking = activeChatMsg?.seatIndex === seatIdx;
       const isDealer = room.dealer_seat === seatIdx;
       const team = getTeamForSeat(seatIdx);
       const isMyTeam = room.mode === 'partners' ? team === myTeamKey : false;
 
       return (
-        <div className={`sp-player sp-player-${pos} ${isTurn ? 'active-turn' : ''} ${isSpeaking ? 'speaking' : ''}`}>
+        <div
+          className={`sp-player sp-player-${pos} ${isTurn ? 'active-turn' : ''} ${isTrickWinner ? 'trick-winner' : ''} ${isSpeaking ? 'speaking' : ''}`}
+        >
           <div className={`sp-avatar-ring ${isMyTeam ? 'team-mine' : 'team-opp'} ${isTurn ? 'turn-glow' : ''} ${isSpeaking ? 'speak-glow' : ''}`}>
             <AvatarBadge avatarId={seat.avatar} size="md" />
             {isDealer && <span className="sp-dealer-puck">D</span>}
@@ -818,6 +845,9 @@ export function TableView({
 
     const mySeat = mySeatIndex !== null ? room.seats[mySeatIndex] : null;
     const isMyDealer = mySeatIndex !== null && room.dealer_seat === mySeatIndex;
+    const isMyTrickWinner = Boolean(
+      mySeatIndex !== null && vs.trickComplete && vs.trickWinnerSeat === mySeatIndex
+    );
 
     return (
       <div className="sp-table-shell">
@@ -1010,7 +1040,10 @@ export function TableView({
 
             {/* Center Played Cards Cluster */}
             <div className="sp-center-stage">
-              <div className="sp-played-cluster">
+              <div
+                className={`sp-played-cluster ${trickSweeping && trickWinnerSlot ? `sweeping sweep-to-${trickWinnerSlot}` : ''}`}
+                onClick={vs.trickComplete ? () => runAction(() => collectCompletedTrick(room.code)) : undefined}
+              >
                 {(['left', 'top', 'right', 'bottom'] as const).map((slot) => {
                   const played = trickBySlot[slot];
                   if (!played) return null;
@@ -1023,32 +1056,18 @@ export function TableView({
                 })}
               </div>
 
-              <div className="sp-status-chip-wrap">
-                {vs.trickComplete && vs.trickWinnerSeat !== null ? (
+              {queuedCardObj && !vs.trickComplete && (
+                <div className="sp-status-chip-wrap">
                   <button
                     type="button"
-                    className="trick-winner-pill"
-                    onClick={() => runAction(() => collectCompletedTrick(room.code))}
+                    className="sp-turn-prompt queued"
+                    onClick={() => setQueuedCardId(null)}
                   >
-                    🏆 {room.seats[vs.trickWinnerSeat]?.name} takes trick {vs.trickNumber}!
+                    AUTO: {formatRank(queuedCardObj.rank)}
+                    {SUIT_SYMBOL[queuedCardObj.suit]} · tap to cancel
                   </button>
-                ) : isMyVirtualPlayTurn ? (
-                  <span className="sp-turn-prompt your-turn">
-                    {selectedCardId
-                      ? 'Swipe up or double-tap to play'
-                      : 'Your turn — swipe up or double-tap'}
-                  </span>
-                ) : queuedCardObj ? (
-                  <span className="sp-turn-prompt queued">
-                    AUTO queued: {formatRank(queuedCardObj.rank)}
-                    {SUIT_SYMBOL[queuedCardObj.suit]} (tap to cancel)
-                  </span>
-                ) : (
-                  <span className="sp-turn-prompt">
-                    {room.seats[vs.turnSeat]?.name}&apos;s turn · Swipe up or double-tap to queue
-                  </span>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Bottom Full-Width Giant Fanned Hand directly over the felt edge! */}
@@ -1088,14 +1107,17 @@ export function TableView({
               </div>
             )}
 
-            {/* Bottom-Center Compact Self Avatar + Won/Bid Pill */}
+            {/* Bottom-Center Self Badge (Animated Beacon on Your Turn!) */}
             {mySeat && mySeatIndex !== null && (
-              <div className="sp-me-anchor">
+              <div
+                className={`sp-me-anchor ${isMyVirtualPlayTurn ? 'active-turn' : ''} ${isMyTrickWinner ? 'trick-winner' : ''}`}
+              >
                 {isMyDealer && <span className="sp-me-dealer">D</span>}
                 <div className="sp-won-bid-pill team-mine tabular">{formatWonBidPill(mySeatIndex)}</div>
                 <div className={`sp-me-ring ${isMyVirtualPlayTurn ? 'turn-glow' : ''} ${activeChatMsg?.seatIndex === mySeatIndex ? 'speak-glow' : ''}`}>
                   <AvatarBadge avatarId={mySeat.avatar} size="sm" />
                 </div>
+                <span className="sp-me-name">{mySeat.name}</span>
               </div>
             )}
           </div>

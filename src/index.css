@@ -5908,5 +5908,267 @@ button:disabled {
   }
 }
 
+/* ==========================================
+   4-CARD TRICK SWEEP SLIDE ANIMATION
+   (All 4 cards gather & glide cleanly toward the winning player's side)
+   ========================================== */
+
+.sp-played-cluster {
+  will-change: transform, opacity;
+}
+
+.sp-played-cluster.sweeping {
+  pointer-events: none;
+}
+
+.sp-played-cluster.sweeping .sp-played-card .vcard-table {
+  transition: transform 0.24s ease;
+  transform: scale(0.84);
+}
+
+.sp-played-cluster.sweep-to-top {
+  animation: sweepCardsTop 0.62s cubic-bezier(0.36, 0.04, 0.22, 1) forwards;
+}
+
+.sp-played-cluster.sweep-to-bottom {
+  animation: sweepCardsBottom 0.62s cubic-bezier(0.36, 0.04, 0.22, 1) forwards;
+}
+
+.sp-played-cluster.sweep-to-left {
+  animation: sweepCardsLeft 0.62s cubic-bezier(0.36, 0.04, 0.22, 1) forwards;
+}
+
+.sp-played-cluster.sweep-to-right {
+  animation: sweepCardsRight 0.62s cubic-bezier(0.36, 0.04, 0.22, 1) forwards;
+}
+
+@keyframes sweepCardsTop {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  22% {
+    transform: translate3d(0, -14px, 0) scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -44vh, 0) scale(0.42);
+    opacity: 0;
+  }
+}
+
+@keyframes sweepCardsBottom {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  22% {
+    transform: translate3d(0, 14px, 0) scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 44vh, 0) scale(0.42);
+    opacity: 0;
+  }
+}
+
+@keyframes sweepCardsLeft {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  22% {
+    transform: translate3d(-18px, 0, 0) scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-46vw, 0, 0) scale(0.42);
+    opacity: 0;
+  }
+}
+
+@keyframes sweepCardsRight {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  22% {
+    transform: translate3d(18px, 0, 0) scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(46vw, 0, 0) scale(0.42);
+    opacity: 0;
+  }
+}
+
+/* Celebratory gold pop on the winning player's badge as the trick slides in */
+.sp-player.trick-winner,
+.sp-me-anchor.trick-winner {
+  border-color: var(--gold-light) !important;
+  background: rgba(54, 40, 8, 0.88) !important;
+  box-shadow: 0 0 26px rgba(245, 218, 136, 0.85), inset 0 0 12px rgba(255, 240, 175, 0.35);
+}
+
+.sp-player.trick-winner .sp-won-bid-pill,
+.sp-me-anchor.trick-winner .sp-won-bid-pill {
+  animation: winnerBadgePop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes winnerBadgePop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ==========================================
+   NOTICEABLE ACTIVE-TURN NAME & BADGE BEACON
+   (Replaces center turn-text with a vivid animated halo around the active player)
+   ========================================== */
+
+/* Reserve zero-shift framing on player badges so turning active-turn on/off never jumps */
+.sp-player {
+  padding: 5px 9px;
+  border-radius: 18px;
+  border: 2px solid transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sp-player-top {
+  position: relative;
+  padding: 2px 10px 4px;
+}
+
+.sp-player.active-turn {
+  background: rgba(12, 46, 22, 0.88);
+  border-color: #ffe57f;
+  box-shadow:
+    0 0 24px rgba(102, 255, 136, 0.58),
+    0 0 0 2px rgba(255, 229, 127, 0.45);
+}
+
+/* Expanding GPU beacon wave around the ENTIRE active player's name & badge */
+.sp-player.active-turn::before,
+.sp-me-anchor.active-turn::before,
+.seat-pod.active-turn::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 3px solid #7aff9c;
+  box-shadow: 0 0 14px rgba(122, 255, 156, 0.75);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: turnBeaconWave 1.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.sp-player.active-turn .sp-player-name {
+  background: linear-gradient(180deg, #fff5be 0%, #f1be42 100%);
+  color: #160e02;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 16px rgba(255, 226, 114, 0.9);
+  font-weight: 900;
+  animation: turnNameBreath 1.2s ease-in-out infinite;
+}
+
+/* Bottom Self Badge (You) */
+.sp-me-anchor {
+  padding: 4px 12px 4px 10px;
+  border-radius: 999px;
+  background: rgba(7, 22, 12, 0.78);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sp-me-name {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--ivory);
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-me-anchor.active-turn {
+  background: rgba(12, 48, 23, 0.94);
+  border-color: #ffe57f;
+  box-shadow:
+    0 0 28px rgba(102, 255, 136, 0.72),
+    0 0 0 2px rgba(255, 229, 127, 0.55);
+}
+
+.sp-me-anchor.active-turn .sp-me-name {
+  background: linear-gradient(180deg, #fff5be 0%, #f1be42 100%);
+  color: #160e02;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 14px rgba(255, 226, 114, 0.88);
+  font-weight: 900;
+  animation: turnNameBreath 1.2s ease-in-out infinite;
+}
+
+/* Bidding & Standard Table View active-turn pod beacon */
+.seat-pod {
+  position: relative;
+}
+
+.seat-pod.active-turn .seat-name-plate {
+  background: linear-gradient(180deg, #fff5be 0%, #f1be42 100%);
+  color: #160e02;
+  border-color: #ffffff;
+  box-shadow: 0 0 14px rgba(255, 226, 114, 0.85);
+}
+
+@keyframes turnBeaconWave {
+  0% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes turnNameBreath {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .sp-player {
+    padding: 3px 7px;
+    border-radius: 15px;
+  }
+
+  .sp-player-top {
+    padding: 1px 8px 3px;
+  }
+
+  .sp-me-anchor {
+    padding: 3px 10px 3px 8px;
+    gap: 6px;
+  }
+
+  .sp-me-name {
+    font-size: 0.92rem;
+    max-width: 96px;
+  }
+}
+
+
 
 
