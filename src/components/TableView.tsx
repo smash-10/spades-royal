@@ -210,6 +210,9 @@ export function TableView({
   const lastTapRef = useRef<{ cardId: string; ts: number } | null>(null);
   const lastShownMsgIdRef = useRef<string | null>(room.last_message?.id ?? null);
   const chatTimerRef = useRef<number | null>(null);
+  const bannerTimerRef = useRef<number | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
+  const botBidKeyRef = useRef<string | null>(null);
   const prevRoundCountRef = useRef<number>(room.rounds.length);
   const prevBidCountRef = useRef<number>(Object.keys(room.current_bids).length);
   const prevStatusRef = useRef<string>(room.status);
@@ -237,6 +240,8 @@ export function TableView({
   useEffect(() => {
     return () => {
       if (chatTimerRef.current) window.clearTimeout(chatTimerRef.current);
+      if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
+      if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
     };
   }, []);
 
@@ -350,9 +355,10 @@ export function TableView({
           tone: 'positive',
         };
         setBanners([sbBanner]);
-        window.setTimeout(() => {
-          setBanners((prev) => prev.filter((b) => b.id !== sbBanner.id));
-        }, 2600);
+        if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = window.setTimeout(() => {
+          setBanners([]);
+        }, 4000);
       } else if (curTrickLen > prevTrickLenRef.current) {
         playCardSnap();
       } else if (curTrickLen === 0 && prevTrickLenRef.current === 4) {
@@ -371,9 +377,13 @@ export function TableView({
       if (room.status === 'finished') {
         playVictoryFanfare();
         setBurst({ key: `win-${Date.now()}`, intensity: 'victory' });
+        if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+        burstTimerRef.current = window.setTimeout(() => setBurst(null), 4000);
       } else if (hasBigWin) {
         playNilMade();
         setBurst({ key: `nil-${Date.now()}`, intensity: 'normal' });
+        if (burstTimerRef.current) window.clearTimeout(burstTimerRef.current);
+        burstTimerRef.current = window.setTimeout(() => setBurst(null), 4000);
       } else if (latest.events.some((e) => e.type === 'bagged')) {
         playBaggedSound();
       } else if (
@@ -389,18 +399,10 @@ export function TableView({
       if (latest.events.length > 0) {
         const nextBanners = latest.events.slice(0, 3).map(eventToBanner);
         setBanners(nextBanners);
-        const timer = window.setTimeout(() => {
+        if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
+        bannerTimerRef.current = window.setTimeout(() => {
           setBanners([]);
-          setBurst(null);
-        }, 4600);
-        prevRoundCountRef.current = room.rounds.length;
-        prevStatusRef.current = room.status;
-        return () => window.clearTimeout(timer);
-      } else if (room.status === 'finished') {
-        const timer = window.setTimeout(() => setBurst(null), 4200);
-        prevRoundCountRef.current = room.rounds.length;
-        prevStatusRef.current = room.status;
-        return () => window.clearTimeout(timer);
+        }, 4000);
       }
     }
 
@@ -410,6 +412,7 @@ export function TableView({
 
   useEffect(() => {
     setHostEditingBidSeat(null);
+    botBidKeyRef.current = null;
     if (room.status !== 'tricks') {
       setProxySeat(null);
     }
@@ -422,6 +425,7 @@ export function TableView({
     const onWake = () => {
       if (document.visibilityState === 'visible') {
         setBusy(false);
+        botBidKeyRef.current = null;
         setWakeTick((n) => n + 1);
       }
     };
@@ -435,7 +439,7 @@ export function TableView({
     };
   }, []);
 
-  // Virtual Mode: Bot AI & Trick Sweep Automation (resilient to lock screens!)
+  // Virtual Mode: Bot AI & Trick Sweep Automation (strictly honors clockwise turn order!)
   useEffect(() => {
     if (!isVirtual || !vs) return;
 
@@ -451,21 +455,31 @@ export function TableView({
 
     if (!isHost) return;
 
-    // 2. Bot bidding turn
+    // 2. Bot bidding turn — ONLY when it is strictly this bot's turn in clockwise rotation!
     if (room.status === 'bidding' && activeBidderSeat !== null) {
       const seat = room.seats[activeBidderSeat];
-      if (seat?.isBot) {
+      const alreadyBid = Boolean(room.current_bids[activeBidderSeat]);
+      const turnKey = `${room.code}:${room.current_round}:${activeBidderSeat}`;
+
+      if (seat?.isBot && !alreadyBid && botBidKeyRef.current !== turnKey) {
         const hand = vs.hands[activeBidderSeat] ?? [];
+        const seatToBid = activeBidderSeat;
+        const roundToBid = room.current_round;
         const timer = window.setTimeout(() => {
-          const decision = chooseBotBid(hand, room, activeBidderSeat);
+          botBidKeyRef.current = turnKey;
+          const decision = chooseBotBid(hand, room, seatToBid);
           submitBid({
             roomCode: room.code,
-            seatIndex: activeBidderSeat,
+            seatIndex: seatToBid,
             bid: decision.bid,
             blindNil: decision.blindNil,
-            isHostOverride: true,
-          }).catch(() => {});
-        }, 700);
+            expectedRound: roundToBid,
+          }).catch(() => {
+            if (botBidKeyRef.current === turnKey) {
+              botBidKeyRef.current = null;
+            }
+          });
+        }, 950);
         return () => window.clearTimeout(timer);
       }
     }
@@ -1660,6 +1674,7 @@ export function TableView({
                       seatIndex: targetBidSeat,
                       bid: 0,
                       blindNil: true,
+                      expectedRound: room.current_round,
                     });
                   })
                 }
@@ -1692,9 +1707,9 @@ export function TableView({
                         seatIndex: targetBidSeat,
                         bid: 0,
                         blindNil: false,
-                        isHostOverride:
-                          isHost &&
-                          (hostEditingBidSeat !== null || targetBidSeat !== mySeatIndex),
+                        expectedRound: room.current_round,
+                        allowEditExisting: hostEditingBidSeat !== null,
+                        isHostOverride: isHost && hostEditingBidSeat !== null,
                       });
                       setHostEditingBidSeat(null);
                       setProxySeat(null);
@@ -1719,9 +1734,9 @@ export function TableView({
                         seatIndex: targetBidSeat,
                         bid: 0,
                         blindNil: true,
-                        isHostOverride:
-                          isHost &&
-                          (hostEditingBidSeat !== null || targetBidSeat !== mySeatIndex),
+                        expectedRound: room.current_round,
+                        allowEditExisting: hostEditingBidSeat !== null,
+                        isHostOverride: isHost && hostEditingBidSeat !== null,
                       });
                       setHostEditingBidSeat(null);
                       setProxySeat(null);
@@ -1756,9 +1771,9 @@ export function TableView({
                             seatIndex: targetBidSeat,
                             bid: num,
                             blindNil: false,
-                            isHostOverride:
-                              isHost &&
-                              (hostEditingBidSeat !== null || targetBidSeat !== mySeatIndex),
+                            expectedRound: room.current_round,
+                            allowEditExisting: hostEditingBidSeat !== null,
+                            isHostOverride: isHost && hostEditingBidSeat !== null,
                           });
                           setHostEditingBidSeat(null);
                           setProxySeat(null);

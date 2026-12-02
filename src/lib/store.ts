@@ -592,22 +592,41 @@ export async function submitBid(params: {
   seatIndex: SeatIndex;
   bid: number;
   blindNil?: boolean;
+  expectedRound?: number;
+  allowEditExisting?: boolean;
   isHostOverride?: boolean;
 }): Promise<Room> {
   const room = await getRoomByCode(params.roomCode);
   if (!room) throw new Error('Room not found.');
-  if (room.status !== 'bidding' && !(params.isHostOverride && room.status === 'playing')) {
+
+  const canEditExisting = Boolean(params.allowEditExisting && params.isHostOverride);
+
+  if (room.status !== 'bidding' && !(canEditExisting && room.status === 'playing')) {
     throw new Error('Bidding is not open right now.');
+  }
+
+  if (
+    typeof params.expectedRound === 'number' &&
+    room.current_round !== params.expectedRound
+  ) {
+    return room;
   }
 
   const activeSeat = getActiveBidderSeat(room.dealer_seat, room.current_bids);
   const alreadyBid = Boolean(room.current_bids[params.seatIndex]);
 
-  if (!params.isHostOverride && activeSeat !== params.seatIndex) {
-    throw new Error('Please wait for your turn to bid.');
-  }
-  if (!alreadyBid && activeSeat !== params.seatIndex) {
-    throw new Error('Bids must be entered in clockwise turn order.');
+  if (canEditExisting) {
+    if (!alreadyBid) {
+      throw new Error('Bids must be entered in clockwise turn order.');
+    }
+  } else {
+    // Strict clockwise turn-order enforcement for ALL players (humans, bots, and host proxy)
+    if (alreadyBid) {
+      throw new Error('A bid has already been submitted for this seat.');
+    }
+    if (activeSeat !== params.seatIndex) {
+      throw new Error('Please wait for your turn in the bidding rotation.');
+    }
   }
 
   const bidEntry: BidEntry = {

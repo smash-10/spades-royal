@@ -4350,3 +4350,27 @@ button:disabled {
     bottom: 122px;
   }
 }
+
+/* Smooth 4-second auto-fade for SET / NIL / BAGGED / SPADES BROKEN banners */
+.event-banner {
+  animation: bannerLifecycle 4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes bannerLifecycle {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.95);
+  }
+  9% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  88% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+}
