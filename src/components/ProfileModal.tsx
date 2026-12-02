@@ -1,5 +1,6 @@
 import { Lock, Plus, ShieldCheck, Sparkles, UserCheck, X } from 'lucide-react';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AVATARS } from '../lib/avatars';
 import { playSoftTap } from '../lib/sounds';
 import { createProfile, updateProfileAvatar, verifyProfilePin } from '../lib/store';
@@ -98,7 +99,7 @@ export function ProfileModal({
     }
   };
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onClick={canClose ? onClose : undefined}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
@@ -318,6 +319,7 @@ export function ProfileModal({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

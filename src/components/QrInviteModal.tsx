@@ -1,6 +1,7 @@
 import { Check, Copy, Share2, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
 
 interface QrInviteModalProps {
@@ -59,7 +60,7 @@ export function QrInviteModal({ roomCode, onClose }: QrInviteModalProps) {
     }
   };
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
@@ -110,6 +111,7 @@ export function QrInviteModal({ roomCode, onClose }: QrInviteModalProps) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1,5 +1,7 @@
 import { Flag, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { formatBidLabel, getLatestBags, getLatestScores, SEAT_LABELS } from '../lib/spadesEngine';
+import { roomHasBot } from '../lib/statsEngine';
 import type { Room, SeatIndex } from '../types/spades';
 import { AvatarBadge } from './AvatarBadge';
 
@@ -19,11 +21,12 @@ export function ScorecardModal({
   const isPartners = room.mode === 'partners';
   const latestScores = getLatestScores(room.mode, room.rounds);
   const latestBags = getLatestBags(room.mode, room.rounds);
+  const hasBot = roomHasBot(room);
 
   const teamAPlayers = [room.seats[0], room.seats[2]].filter(Boolean);
   const teamBPlayers = [room.seats[1], room.seats[3]].filter(Boolean);
 
-  return (
+  const modalContent = (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
@@ -197,8 +200,10 @@ export function ScorecardModal({
               flexWrap: 'wrap',
             }}
           >
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              Wrapping up early? Finalize with current scores &amp; count on stats.
+            <span style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              {hasBot
+                ? 'Wrapping up early? Finalize with current scores (bot games don\u2019t count on stats).'
+                : 'Wrapping up early? Finalize with current scores & count on stats.'}
             </span>
             <button
               type="button"
@@ -215,4 +220,6 @@ export function ScorecardModal({
       </div>
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 }
