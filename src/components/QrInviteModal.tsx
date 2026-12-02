@@ -63,14 +63,14 @@ export function QrInviteModal({ roomCode, onClose }: QrInviteModalProps) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>Invite Table Players</h2>
+          <h2>Invite Friends</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
         </div>
 
-        <p style={{ margin: '0 0 16px', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-          Have the other 3 players scan this QR code with their phone camera or enter the room code below.
+        <p style={{ margin: '0 0 14px', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+          Scan with any phone camera, or enter the code:
         </p>
 
         {qrUrl && (

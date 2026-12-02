@@ -50,25 +50,25 @@ export function StatsHub({ rooms, profiles, sessions }: StatsHubProps) {
   return (
     <div className="panel-card">
       <div className="stats-filter-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Trophy size={20} color="var(--gold-bright)" />
-          <h2 style={{ fontSize: '1.12rem', color: 'var(--gold-bright)' }}>
-            {selectedSessionId === 'all' ? 'All-Time Career Records' : 'Game Night Session'}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+          <Trophy size={19} color="var(--gold-bright)" />
+          <h2 style={{ fontSize: '1.08rem', color: 'var(--gold-bright)' }}>
+            {selectedSessionId === 'all' ? 'Club Records' : 'Game Night'}
           </h2>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <Calendar size={15} color="var(--text-muted)" />
           <select
-            aria-label="Filter by Game Night Session"
+            aria-label="Filter by Game Night"
             className="session-select"
             value={selectedSessionId}
             onChange={(e) => setSelectedSessionId(e.target.value)}
           >
-            <option value="all">All-Time Career ({rooms.filter((r) => r.status === 'finished').length} games)</option>
+            <option value="all">All-Time ({rooms.filter((r) => r.status === 'finished').length})</option>
             {sessionsWithGames.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.title} ({s.count} {s.count === 1 ? 'game' : 'games'})
+                {s.title} ({s.count})
               </option>
             ))}
           </select>
@@ -82,7 +82,7 @@ export function StatsHub({ rooms, profiles, sessions }: StatsHubProps) {
           onClick={() => setSubTab('leaderboard')}
         >
           <Trophy size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-          Leaderboard &amp; Stats
+          Leaderboard
         </button>
         <button
           type="button"
@@ -90,17 +90,17 @@ export function StatsHub({ rooms, profiles, sessions }: StatsHubProps) {
           onClick={() => setSubTab('history')}
         >
           <History size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-          Game History ({finishedRooms.length})
+          History ({finishedRooms.length})
         </button>
       </div>
 
       {subTab === 'leaderboard' ? (
         stats.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '36px 14px', color: 'var(--text-secondary)' }}>
-            <div style={{ fontSize: '2.2rem', marginBottom: 8 }}>♠</div>
-            <div style={{ fontWeight: 700, marginBottom: 4 }}>No completed games yet</div>
+          <div style={{ textAlign: 'center', padding: '32px 14px', color: 'var(--text-secondary)' }}>
+            <div style={{ fontSize: '2rem', marginBottom: 8 }}>♠</div>
+            <div style={{ fontWeight: 800, marginBottom: 4 }}>No games finished yet</div>
             <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              Finish a table to unlock career win/loss records, Nil success rates, and partner chemistry.
+              Finish a game to track wins, Nil rates, and partner records.
             </div>
           </div>
         ) : (

@@ -211,6 +211,32 @@ export async function verifyProfilePin(profile: Profile, pin: string): Promise<b
   return candidate === profile.pin_hash;
 }
 
+export async function updateProfileAvatar(profileId: string, avatar: string): Promise<Profile> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ avatar })
+      .eq('id', profileId)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return data as Profile;
+  }
+
+  const existing = readLocal<Profile[]>(STORAGE_PROFILES, []);
+  let updated: Profile | null = null;
+  const next = existing.map((p) => {
+    if (p.id === profileId) {
+      updated = { ...p, avatar };
+      return updated;
+    }
+    return p;
+  });
+  if (!updated) throw new Error('Profile not found.');
+  writeLocal(STORAGE_PROFILES, next);
+  return updated;
+}
+
 // ==========================================
 // Sessions (Game Nights)
 // ==========================================

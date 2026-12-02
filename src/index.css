@@ -4753,3 +4753,179 @@ button:disabled {
     font-size: 0.74rem;
   }
 }
+
+/* ==========================================
+   MOBILE-FIRST REFINEMENTS, QUICK JOIN BAR & FUN AVATAR GRID
+   ========================================== */
+
+.quick-join-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--surface-panel);
+  border: 1.5px solid var(--border-gold);
+  box-shadow: var(--shadow-card);
+}
+
+.qjb-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--gold-light);
+  white-space: nowrap;
+}
+
+.qjb-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px !important;
+  font-family: var(--font-display);
+  font-size: 1.2rem !important;
+  letter-spacing: 0.24em;
+  text-align: center;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: var(--gold-light) !important;
+}
+
+.qjb-btn {
+  padding: 10px 18px;
+  flex-shrink: 0;
+}
+
+.house-rules-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.house-rules-toggle:hover {
+  border-color: var(--border-gold);
+  background: rgba(245, 218, 136, 0.08);
+}
+
+.house-rules-drawer {
+  animation: slideUp 0.2s ease;
+}
+
+/* Crisp emoji & emblem centering inside metallic avatar medallions */
+.avatar-badge-inner {
+  line-height: 1;
+}
+
+/* Scrollable 20-avatar picker grid */
+.avatar-picker-grid {
+  max-height: 248px;
+  overflow-y: auto;
+  padding-right: 4px;
+  gap: 8px;
+}
+
+.avatar-pick-btn {
+  padding: 8px 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* Mobile-First Top Bar & Spacing Polish (<= 520px phones) */
+@media (max-width: 520px) {
+  .top-nav {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .brand-spade {
+    width: 32px;
+    height: 32px;
+    font-size: 1.15rem;
+  }
+
+  .brand-title {
+    font-size: 0.94rem;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .hide-xs {
+    display: none !important;
+  }
+
+  .profile-pill-name {
+    max-width: 74px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hub-container {
+    padding: 14px 12px 42px;
+    gap: 14px;
+  }
+
+  .vip-hero-banner {
+    min-height: 184px;
+    border-radius: 20px;
+  }
+
+  .vip-hero-content {
+    padding: 18px 16px;
+  }
+
+  .vip-hero-content h1 {
+    font-size: 1.9rem;
+  }
+
+  .vip-hero-content p {
+    font-size: 0.9rem;
+    margin-top: 6px;
+  }
+
+  .vip-hero-stats {
+    margin-top: 12px;
+    gap: 7px;
+  }
+
+  .vip-stat-chip {
+    padding: 5px 10px;
+  }
+
+  .panel-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .mode-option {
+    padding: 11px 11px;
+  }
+
+  .mode-option-title {
+    font-size: 0.9rem;
+  }
+
+  .mode-option-desc {
+    font-size: 0.74rem;
+  }
+
+  .modal-card {
+    padding: 18px 16px;
+    border-radius: 20px;
+  }
+
+  .qjb-label span {
+    display: none;
+  }
+}

@@ -1,9 +1,12 @@
 import {
+  ChevronDown,
+  ChevronUp,
   Cloud,
   KeyRound,
   Maximize2,
   Minimize2,
   PlusCircle,
+  SlidersHorizontal,
   Swords,
   Trophy,
   Users,
@@ -18,7 +21,6 @@ import { StatsHub } from './components/StatsHub';
 import { TableView } from './components/TableView';
 import { useLandscapeFullscreen } from './lib/fullscreen';
 import { isSoundMuted, playSoftTap, setSoundMuted } from './lib/sounds';
-import { useScreenWakeLock } from './lib/wakeLock';
 import { DEFAULT_RULES } from './lib/spadesEngine';
 import {
   createRoom,
@@ -32,6 +34,7 @@ import {
   subscribeToRoom,
 } from './lib/store';
 import { isSupabaseConfigured } from './lib/supabaseClient';
+import { useScreenWakeLock } from './lib/wakeLock';
 import type {
   FeltTheme,
   GameMode,
@@ -85,6 +88,7 @@ export function App() {
   const [hubTab, setHubTab] = useState<'play' | 'stats'>('play');
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showCloudModal, setShowCloudModal] = useState(false);
+  const [showHouseRules, setShowHouseRules] = useState(false);
 
   // Create table form state
   const [mode, setMode] = useState<GameMode>('partners');
@@ -125,7 +129,7 @@ export function App() {
         setShowProfileModal(true);
       }
     } catch (err) {
-      setHubError(err instanceof Error ? err.message : 'Failed to load data.');
+      setHubError(err instanceof Error ? err.message : 'Could not load tables.');
     } finally {
       setLoaded(true);
     }
@@ -136,7 +140,6 @@ export function App() {
   }, [refreshAll]);
 
   useEffect(() => {
-    // Pause global 150-room refetch while actively playing a table so every card play stays silky 60fps
     if (activeRoomCode) return;
     const unsub = subscribeToGlobal(() => {
       refreshAll();
@@ -144,7 +147,6 @@ export function App() {
     return unsub;
   }, [activeRoomCode, refreshAll]);
 
-  // Load & subscribe to the active room
   useEffect(() => {
     if (!activeRoomCode) {
       setActiveRoom(null);
@@ -156,7 +158,7 @@ export function App() {
       .then((room) => {
         if (cancelled) return;
         if (!room) {
-          setHubError(`Room "${activeRoomCode}" was not found.`);
+          setHubError(`Room "${activeRoomCode}" not found.`);
           setActiveRoomCode(null);
           setRoomCodeInUrl(null);
         } else {
@@ -212,7 +214,7 @@ export function App() {
       playSoftTap();
       handleOpenRoom(room.code);
     } catch (err) {
-      setHubError(err instanceof Error ? err.message : 'Failed to create room.');
+      setHubError(err instanceof Error ? err.message : 'Could not start table.');
     } finally {
       setBusy(false);
     }
@@ -222,7 +224,7 @@ export function App() {
     e.preventDefault();
     const clean = joinCode.trim().toUpperCase();
     if (clean.length < 4) {
-      setHubError('Enter a 4-character room code.');
+      setHubError('Enter a 4-letter room code.');
       return;
     }
     setHubError(null);
@@ -230,7 +232,7 @@ export function App() {
     try {
       const found = await getRoomByCode(clean);
       if (!found) {
-        setHubError(`No table found with code "${clean}". Double-check the code or scan the host's QR.`);
+        setHubError(`No table found for "${clean}".`);
       } else {
         playSoftTap();
         setJoinCode('');
@@ -271,11 +273,20 @@ export function App() {
     }
   };
 
+  const rulesSummary = [
+    rules.bagPenaltyThreshold > 0 ? '10 Bags' : 'No Bags',
+    rules.allowBlindNil ? 'Blind Nil' : 'No Blind Nil',
+    rules.tenForTwoHundred ? '10-for-200' : null,
+    mode === 'partners' && rules.minTeamBid >= 4 ? 'Min Bid 4' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <div
       className={`app-shell ${activeRoom && currentProfile ? 'in-table' : ''} ${isFullscreen ? 'is-fullscreen' : ''}`}
     >
-      {/* Persistent Casino Top Bar */}
+      {/* Clean Top Bar */}
       <header className="top-nav">
         <button
           type="button"
@@ -287,34 +298,34 @@ export function App() {
           </span>
           <div>
             <div className="brand-title">SPADES ROYAL</div>
-            <div className="brand-sub">Live Table Portal</div>
+            <div className="brand-sub">Card Night Club</div>
           </div>
         </button>
 
         <div className="nav-actions">
-          <div className="theme-swatches" role="group" aria-label="Felt table theme">
+          <div className="theme-swatches" role="group" aria-label="Table felt color">
             <button
               type="button"
               className={`theme-swatch ${felt === 'emerald' ? 'active' : ''}`}
               style={{ background: '#136141' }}
-              title="Classic Emerald Felt"
-              aria-label="Classic Emerald Felt"
+              title="Emerald Felt"
+              aria-label="Emerald Felt"
               onClick={() => setFelt('emerald')}
             />
             <button
               type="button"
               className={`theme-swatch ${felt === 'navy' ? 'active' : ''}`}
               style={{ background: '#154070' }}
-              title="Royal Navy Felt"
-              aria-label="Royal Navy Felt"
+              title="Navy Felt"
+              aria-label="Navy Felt"
               onClick={() => setFelt('navy')}
             />
             <button
               type="button"
               className={`theme-swatch ${felt === 'crimson' ? 'active' : ''}`}
               style={{ background: '#751c2f' }}
-              title="Velvet Crimson Felt"
-              aria-label="Velvet Crimson Felt"
+              title="Crimson Felt"
+              aria-label="Crimson Felt"
               onClick={() => setFelt('crimson')}
             />
           </div>
@@ -322,10 +333,10 @@ export function App() {
           {fullscreenSupported && (
             <button
               type="button"
-              className="icon-btn"
+              className="icon-btn hide-xs"
               onClick={toggleFullscreen}
-              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
             >
               {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>
@@ -335,18 +346,18 @@ export function App() {
             type="button"
             className="icon-btn"
             onClick={toggleMute}
-            title={muted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
-            aria-label={muted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
+            title={muted ? 'Unmute' : 'Mute'}
+            aria-label={muted ? 'Unmute' : 'Mute'}
           >
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
 
           <button
             type="button"
-            className="icon-btn"
+            className="icon-btn hide-xs"
             onClick={() => setShowCloudModal(true)}
-            title="Cloud Sync Status & Free Deploy Guide"
-            aria-label="Cloud Sync Status"
+            title={isSupabaseConfigured ? 'Cloud Sync Live' : 'Setup Cloud Sync'}
+            aria-label="Sync Status"
           >
             <Cloud
               size={16}
@@ -361,13 +372,13 @@ export function App() {
               onClick={() => setShowProfileModal(true)}
             >
               <AvatarBadge avatarId={currentProfile.avatar} size="xs" />
-              <span>{currentProfile.name}</span>
+              <span className="profile-pill-name">{currentProfile.name}</span>
             </button>
           )}
         </div>
       </header>
 
-      {/* Main Route: Live Table OR Home Hub */}
+      {/* Live Table OR Home Hub */}
       {activeRoom && currentProfile ? (
         <TableView
           room={activeRoom}
@@ -386,338 +397,363 @@ export function App() {
         />
       ) : (
         <main className="hub-container">
+          {/* Sleek Hero Card */}
           <section className="vip-hero-banner">
             <img
               src="/assets/royal_hand_hero.jpg"
-              alt="Royal Spades hand and gold poker chips on casino felt"
+              alt="Royal Spades hand and gold poker chips"
               className="vip-hero-bg"
             />
             <div className="vip-hero-scrim" />
             <div className="vip-hero-content">
-              <div className="vip-hero-kicker">♠ LIVE IN-PERSON CARD TABLE ♠</div>
+              <div className="vip-hero-kicker">♠ CARD NIGHT LIVE</div>
               <h1>Spades Royal</h1>
-              <p>
-                Real cards in your hands, live bids and scores on every phone. Deal a table in seconds and bring everyone in with a QR scan.
-              </p>
+              <p>Real cards or virtual deck. Four phones, one table.</p>
               <div className="vip-hero-stats tabular">
                 <div className="vip-stat-chip">
                   <strong>{liveRooms.length}</strong>
-                  <span>Live Tables</span>
+                  <span>Live</span>
                 </div>
                 <div className="vip-stat-chip">
                   <strong>{rooms.filter((r) => r.status === 'finished').length}</strong>
-                  <span>Games Logged</span>
+                  <span>Games</span>
                 </div>
                 <div className="vip-stat-chip">
                   <strong>{profiles.length}</strong>
-                  <span>Club Players</span>
+                  <span>Players</span>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Sync Status Strip */}
-          <div className="sync-banner">
-            <div>
-              <span className={`sync-dot ${isSupabaseConfigured ? 'cloud' : 'local'}`} />
-              {isSupabaseConfigured ? (
+          {!isSupabaseConfigured && (
+            <div className="sync-banner">
+              <div>
+                <span className="sync-dot local" />
                 <span>
-                  <strong>Cloud Realtime Active</strong> — Phones sync live via Supabase
+                  <strong>Local Preview</strong> — Syncs across tabs.
                 </span>
-              ) : (
-                <span>
-                  <strong>Local Live Sync Preview</strong> — Syncs across tabs right now. Add free Supabase keys anytime for cross-phone play.
-                </span>
-              )}
+              </div>
+              <button
+                type="button"
+                className="btn btn-surface btn-sm"
+                onClick={() => setShowCloudModal(true)}
+              >
+                Go Live Free
+              </button>
             </div>
-            <button
-              type="button"
-              className="btn btn-surface btn-sm"
-              onClick={() => setShowCloudModal(true)}
-            >
-              {isSupabaseConfigured ? 'Cloud Info' : 'Go Live Free'}
-            </button>
-          </div>
+          )}
 
           {/* Main Hub Tabs */}
-          <div className="hub-tabs" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <div className="hub-tabs">
             <button
               type="button"
               className={`hub-tab ${hubTab === 'play' ? 'active' : ''}`}
               onClick={() => setHubTab('play')}
             >
-              <PlusCircle size={16} /> Host &amp; Join Table
+              <PlusCircle size={16} /> Play
             </button>
             <button
               type="button"
               className={`hub-tab ${hubTab === 'stats' ? 'active' : ''}`}
               onClick={() => setHubTab('stats')}
             >
-              <Trophy size={16} /> Career Records &amp; Sessions
+              <Trophy size={16} /> Records
             </button>
           </div>
 
           {hubError && <div className="error-alert">{hubError}</div>}
 
           {hubTab === 'play' ? (
-            <div className="hub-grid">
-              {/* Host New Table Panel */}
-              <form className="panel-card" onSubmit={handleCreateRoom}>
-                <div className="panel-header">
-                  <h2>Start a New Table</h2>
-                  <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    You&apos;ll get a QR + 4-letter code
-                  </span>
+            <>
+              {/* Fast Mobile-First Join Strip right at top! */}
+              <form className="quick-join-bar" onSubmit={handleJoinByCode}>
+                <div className="qjb-label">
+                  <KeyRound size={16} color="var(--gold-bright)" />
+                  <span>Join Code</span>
                 </div>
-
-                <span className="field-label">Table Style</span>
-                <div className="mode-toggle-grid">
-                  <button
-                    type="button"
-                    className={`mode-option ${(rules.tableType ?? 'physical') === 'physical' ? 'selected' : ''}`}
-                    onClick={() => setRules((r) => ({ ...r, tableType: 'physical' }))}
-                  >
-                    <div className="mode-option-title">
-                      <span style={{ color: 'var(--gold-bright)' }}>🂡</span> Live Physical Cards
-                    </div>
-                    <div className="mode-option-desc">Real deck at your table · live bids &amp; scoring</div>
-                  </button>
-                  <button
-                    type="button"
-                    className={`mode-option ${rules.tableType === 'virtual' ? 'selected' : ''}`}
-                    onClick={() => setRules((r) => ({ ...r, tableType: 'virtual' }))}
-                  >
-                    <div className="mode-option-title">
-                      <span style={{ color: 'var(--gold-bright)' }}>♠</span> Virtual Deck (Play!)
-                    </div>
-                    <div className="mode-option-desc">Deal 13 cards to each phone · optional AI bots</div>
-                  </button>
-                </div>
-
-                <span className="field-label">Game Mode</span>
-                <div className="mode-toggle-grid">
-                  <button
-                    type="button"
-                    className={`mode-option ${mode === 'partners' ? 'selected' : ''}`}
-                    onClick={() => setMode('partners')}
-                  >
-                    <div className="mode-option-title">
-                      <Users size={15} color="var(--gold-bright)" /> 2v2 Partnerships
-                    </div>
-                    <div className="mode-option-desc">Classic across-the-table teams</div>
-                  </button>
-                  <button
-                    type="button"
-                    className={`mode-option ${mode === 'cutthroat' ? 'selected' : ''}`}
-                    onClick={() => setMode('cutthroat')}
-                  >
-                    <div className="mode-option-title">
-                      <Swords size={15} color="var(--gold-bright)" /> Cutthroat Solo
-                    </div>
-                    <div className="mode-option-desc">4 players, every hand for yourself</div>
-                  </button>
-                </div>
-
-                <div style={{ marginBottom: 14 }}>
-                  <span className="field-label">Target Score</span>
-                  <div className="segmented-row tabular">
-                    {([250, 300, 500] as const).map((pts) => (
-                      <button
-                        key={pts}
-                        type="button"
-                        className={`seg-btn ${rules.targetScore === pts ? 'selected' : ''}`}
-                        onClick={() => setRules((r) => ({ ...r, targetScore: pts }))}
-                      >
-                        {pts} pts
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rules-toggles">
-                  <div className="rule-toggle-row">
-                    <div>
-                      <div className="rule-toggle-title">Sandbag Penalty (-100 per 10 bags)</div>
-                      <div className="rule-toggle-sub">Overtricks accumulate and penalize at 10</div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={rules.bagPenaltyThreshold > 0}
-                      className={`switch ${rules.bagPenaltyThreshold > 0 ? 'on' : ''}`}
-                      onClick={() =>
-                        setRules((r) => ({
-                          ...r,
-                          bagPenaltyThreshold: r.bagPenaltyThreshold > 0 ? 0 : 10,
-                        }))
-                      }
-                    />
-                  </div>
-
-                  <div className="rule-toggle-row">
-                    <div>
-                      <div className="rule-toggle-title">Allow Blind Nil (±200 pts)</div>
-                      <div className="rule-toggle-sub">Bid zero before looking at your hand</div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={rules.allowBlindNil}
-                      className={`switch ${rules.allowBlindNil ? 'on' : ''}`}
-                      onClick={() =>
-                        setRules((r) => ({ ...r, allowBlindNil: !r.allowBlindNil }))
-                      }
-                    />
-                  </div>
-
-                  {rules.allowBlindNil && (
-                    <div className="rule-toggle-row">
-                      <div>
-                        <div className="rule-toggle-title">Blind Nil Only When Down 100+</div>
-                        <div className="rule-toggle-sub">Classic house rule for trailing teams</div>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={rules.blindNilOnlyWhenDown}
-                        className={`switch ${rules.blindNilOnlyWhenDown ? 'on' : ''}`}
-                        onClick={() =>
-                          setRules((r) => ({
-                            ...r,
-                            blindNilOnlyWhenDown: !r.blindNilOnlyWhenDown,
-                          }))
-                        }
-                      />
-                    </div>
-                  )}
-
-                  <div className="rule-toggle-row">
-                    <div>
-                      <div className="rule-toggle-title">10-for-200 Bonus</div>
-                      <div className="rule-toggle-sub">Bidding 10+ tricks awards 200 instead of 100</div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={rules.tenForTwoHundred}
-                      className={`switch ${rules.tenForTwoHundred ? 'on' : ''}`}
-                      onClick={() =>
-                        setRules((r) => ({
-                          ...r,
-                          tenForTwoHundred: !r.tenForTwoHundred,
-                        }))
-                      }
-                    />
-                  </div>
-
-                  {mode === 'partners' && (
-                    <div className="rule-toggle-row">
-                      <div>
-                        <div className="rule-toggle-title">Minimum Team Bid of 4</div>
-                        <div className="rule-toggle-sub">Require combined non-nil partner bid ≥ 4</div>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={rules.minTeamBid >= 4}
-                        className={`switch ${rules.minTeamBid >= 4 ? 'on' : ''}`}
-                        onClick={() =>
-                          setRules((r) => ({
-                            ...r,
-                            minTeamBid: r.minTeamBid >= 4 ? 0 : 4,
-                          }))
-                        }
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* Game Night Session Selector */}
-                <div style={{ marginBottom: 16 }}>
-                  <label className="field-label" htmlFor="session-choice-select">
-                    Game Night Session
-                  </label>
-                  <select
-                    id="session-choice-select"
-                    className="session-select"
-                    style={{ width: '100%', marginBottom: sessionChoice === 'new' ? 8 : 0 }}
-                    value={sessionChoice}
-                    onChange={(e) => setSessionChoice(e.target.value)}
-                  >
-                    <option value="new">+ Start New Game Night Session</option>
-                    {sessions.slice(0, 10).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        Add to: {s.title}
-                      </option>
-                    ))}
-                  </select>
-                  {sessionChoice === 'new' && (
-                    <input
-                      type="text"
-                      className="text-input"
-                      placeholder="Optional session title (e.g., Friday Spades Night)"
-                      value={sessionTitle}
-                      onChange={(e) => setSessionTitle(e.target.value)}
-                    />
-                  )}
-                </div>
-
+                <input
+                  id="join-room-code-input"
+                  type="text"
+                  maxLength={4}
+                  className="text-input qjb-input"
+                  placeholder="ABCD"
+                  value={joinCode}
+                  onChange={(e) =>
+                    setJoinCode(
+                      e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4)
+                    )
+                  }
+                />
                 <button
-                  id="create-table-btn"
+                  id="join-table-btn"
                   type="submit"
-                  className="btn btn-gold btn-lg btn-full"
-                  disabled={busy}
+                  className="btn btn-ivory qjb-btn"
+                  disabled={busy || joinCode.length < 4}
                 >
-                  <PlusCircle size={18} /> Create Live Table
+                  Join
                 </button>
               </form>
 
-              {/* Right Column: Join Room & Active Tables */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-                <form className="panel-card" onSubmit={handleJoinByCode}>
+              <div className="hub-grid">
+                {/* New Table Card */}
+                <form className="panel-card" onSubmit={handleCreateRoom}>
                   <div className="panel-header">
-                    <h2>Join with Room Code</h2>
-                    <KeyRound size={18} color="var(--gold-main)" />
+                    <h2>New Table</h2>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      QR + code ready
+                    </span>
                   </div>
-                  <p style={{ margin: '0 0 12px', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                    Enter the 4-character code shown on your friend&apos;s phone (or simply scan their QR code).
-                  </p>
-                  <input
-                    id="join-room-code-input"
-                    type="text"
-                    maxLength={4}
-                    className="text-input code-input"
-                    placeholder="ABCD"
-                    value={joinCode}
-                    onChange={(e) =>
-                      setJoinCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 4))
-                    }
-                  />
+
+                  <span className="field-label">How Are You Playing?</span>
+                  <div className="mode-toggle-grid">
+                    <button
+                      type="button"
+                      className={`mode-option ${(rules.tableType ?? 'physical') === 'physical' ? 'selected' : ''}`}
+                      onClick={() => setRules((r) => ({ ...r, tableType: 'physical' }))}
+                    >
+                      <div className="mode-option-title">
+                        <span style={{ color: 'var(--gold-bright)' }}>🂡</span> Real Cards
+                      </div>
+                      <div className="mode-option-desc">Live bids &amp; scoring</div>
+                    </button>
+                    <button
+                      type="button"
+                      className={`mode-option ${rules.tableType === 'virtual' ? 'selected' : ''}`}
+                      onClick={() => setRules((r) => ({ ...r, tableType: 'virtual' }))}
+                    >
+                      <div className="mode-option-title">
+                        <span style={{ color: 'var(--gold-bright)' }}>♠</span> Virtual Deck
+                      </div>
+                      <div className="mode-option-desc">Play cards + AI bots</div>
+                    </button>
+                  </div>
+
+                  <span className="field-label">Mode</span>
+                  <div className="mode-toggle-grid">
+                    <button
+                      type="button"
+                      className={`mode-option ${mode === 'partners' ? 'selected' : ''}`}
+                      onClick={() => setMode('partners')}
+                    >
+                      <div className="mode-option-title">
+                        <Users size={15} color="var(--gold-bright)" /> 2v2 Teams
+                      </div>
+                      <div className="mode-option-desc">Sit across from partner</div>
+                    </button>
+                    <button
+                      type="button"
+                      className={`mode-option ${mode === 'cutthroat' ? 'selected' : ''}`}
+                      onClick={() => setMode('cutthroat')}
+                    >
+                      <div className="mode-option-title">
+                        <Swords size={15} color="var(--gold-bright)" /> Cutthroat
+                      </div>
+                      <div className="mode-option-desc">Every player solo</div>
+                    </button>
+                  </div>
+
+                  <div style={{ marginBottom: 14 }}>
+                    <span className="field-label">Play To</span>
+                    <div className="segmented-row tabular">
+                      {([250, 300, 500] as const).map((pts) => (
+                        <button
+                          key={pts}
+                          type="button"
+                          className={`seg-btn ${rules.targetScore === pts ? 'selected' : ''}`}
+                          onClick={() => setRules((r) => ({ ...r, targetScore: pts }))}
+                        >
+                          {pts}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Collapsible House Rules & Session Drawer */}
                   <button
-                    id="join-table-btn"
-                    type="submit"
-                    className="btn btn-ivory btn-lg btn-full"
-                    style={{ marginTop: 12 }}
-                    disabled={busy || joinCode.length < 4}
+                    type="button"
+                    className="house-rules-toggle"
+                    onClick={() => setShowHouseRules((v) => !v)}
                   >
-                    Join Table
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <SlidersHorizontal size={15} color="var(--gold-bright)" />
+                      <div style={{ textAlign: 'left', minWidth: 0 }}>
+                        <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--ivory)' }}>
+                          House Rules &amp; Night
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '0.74rem',
+                            color: 'var(--text-muted)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {rulesSummary}
+                        </div>
+                      </div>
+                    </div>
+                    {showHouseRules ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+
+                  {showHouseRules && (
+                    <div className="house-rules-drawer">
+                      <div className="rules-toggles" style={{ margin: '10px 0 14px' }}>
+                        <div className="rule-toggle-row">
+                          <div>
+                            <div className="rule-toggle-title">10 Bags = -100</div>
+                            <div className="rule-toggle-sub">Classic sandbag penalty</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={rules.bagPenaltyThreshold > 0}
+                            className={`switch ${rules.bagPenaltyThreshold > 0 ? 'on' : ''}`}
+                            onClick={() =>
+                              setRules((r) => ({
+                                ...r,
+                                bagPenaltyThreshold: r.bagPenaltyThreshold > 0 ? 0 : 10,
+                              }))
+                            }
+                          />
+                        </div>
+
+                        <div className="rule-toggle-row">
+                          <div>
+                            <div className="rule-toggle-title">Blind Nil (±200)</div>
+                            <div className="rule-toggle-sub">Bid zero sight unseen</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={rules.allowBlindNil}
+                            className={`switch ${rules.allowBlindNil ? 'on' : ''}`}
+                            onClick={() =>
+                              setRules((r) => ({ ...r, allowBlindNil: !r.allowBlindNil }))
+                            }
+                          />
+                        </div>
+
+                        {rules.allowBlindNil && (
+                          <div className="rule-toggle-row">
+                            <div>
+                              <div className="rule-toggle-title">Blind Nil Only Down 100+</div>
+                              <div className="rule-toggle-sub">Trailing team comeback rule</div>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={rules.blindNilOnlyWhenDown}
+                              className={`switch ${rules.blindNilOnlyWhenDown ? 'on' : ''}`}
+                              onClick={() =>
+                                setRules((r) => ({
+                                  ...r,
+                                  blindNilOnlyWhenDown: !r.blindNilOnlyWhenDown,
+                                }))
+                              }
+                            />
+                          </div>
+                        )}
+
+                        <div className="rule-toggle-row">
+                          <div>
+                            <div className="rule-toggle-title">10-for-200 Bonus</div>
+                            <div className="rule-toggle-sub">Double-digit bid pays 200</div>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={rules.tenForTwoHundred}
+                            className={`switch ${rules.tenForTwoHundred ? 'on' : ''}`}
+                            onClick={() =>
+                              setRules((r) => ({
+                                ...r,
+                                tenForTwoHundred: !r.tenForTwoHundred,
+                              }))
+                            }
+                          />
+                        </div>
+
+                        {mode === 'partners' && (
+                          <div className="rule-toggle-row">
+                            <div>
+                              <div className="rule-toggle-title">Min Team Bid of 4</div>
+                              <div className="rule-toggle-sub">Combined partner floor</div>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={rules.minTeamBid >= 4}
+                              className={`switch ${rules.minTeamBid >= 4 ? 'on' : ''}`}
+                              onClick={() =>
+                                setRules((r) => ({
+                                  ...r,
+                                  minTeamBid: r.minTeamBid >= 4 ? 0 : 4,
+                                }))
+                              }
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ marginBottom: 14 }}>
+                        <label className="field-label" htmlFor="session-choice-select">
+                          Game Night
+                        </label>
+                        <select
+                          id="session-choice-select"
+                          className="session-select"
+                          style={{ width: '100%', marginBottom: sessionChoice === 'new' ? 8 : 0 }}
+                          value={sessionChoice}
+                          onChange={(e) => setSessionChoice(e.target.value)}
+                        >
+                          <option value="new">+ Start New Game Night</option>
+                          {sessions.slice(0, 10).map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.title}
+                            </option>
+                          ))}
+                        </select>
+                        {sessionChoice === 'new' && (
+                          <input
+                            type="text"
+                            className="text-input"
+                            placeholder="Optional night name (e.g., Friday Spades)"
+                            value={sessionTitle}
+                            onChange={(e) => setSessionTitle(e.target.value)}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    id="create-table-btn"
+                    type="submit"
+                    className="btn btn-gold btn-lg btn-full"
+                    style={{ marginTop: 14 }}
+                    disabled={busy}
+                  >
+                    <PlusCircle size={18} /> Deal a Table
                   </button>
                 </form>
 
+                {/* Active Tables Card */}
                 <div className="panel-card">
-                  <div className="panel-header" style={{ marginBottom: 8 }}>
+                  <div className="panel-header" style={{ marginBottom: 10 }}>
                     <h2>Live Tables</h2>
-                    <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                      {liveRooms.length} active
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {liveRooms.length} open
                     </span>
                   </div>
 
                   {liveRooms.length === 0 ? (
-                    <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', padding: '12px 0' }}>
-                      No active tables right now. Start a new one to deal the first hand!
+                    <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', padding: '10px 0' }}>
+                      No active tables yet. Start one and deal the first hand!
                     </div>
                   ) : (
-                    <div className="active-rooms-list">
+                    <div className="active-rooms-list" style={{ marginTop: 4 }}>
                       {liveRooms.map((r) => {
                         const seated = r.seats.filter(Boolean).length;
                         return (
@@ -730,18 +766,18 @@ export function App() {
                             <div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                 <span className="room-code-chip">{r.code}</span>
-                                <span style={{ fontWeight: 700, fontSize: '0.86rem' }}>
-                                  {r.rules.tableType === 'virtual' ? '♠ Virtual · ' : ''}
-                                  {r.mode === 'partners' ? '2v2' : 'Cutthroat'} · {r.rules.targetScore}
+                                <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>
+                                  {r.rules.tableType === 'virtual' ? '♠ Virtual' : 'Real Cards'} ·{' '}
+                                  {r.mode === 'partners' ? '2v2' : 'Solo'}
                                 </span>
                               </div>
-                              <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: 4 }}>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 4 }}>
                                 {r.status === 'lobby'
-                                  ? `Lobby (${seated}/4 seated)`
-                                  : `Round ${r.current_round} · ${r.status}`}
+                                  ? `${seated}/4 seated`
+                                  : `Round ${r.current_round} · To ${r.rules.targetScore}`}
                               </div>
                             </div>
-                            <span className="btn btn-surface btn-sm">Open</span>
+                            <span className="btn btn-surface btn-sm">Join</span>
                           </button>
                         );
                       })}
@@ -749,7 +785,7 @@ export function App() {
                   )}
                 </div>
               </div>
-            </div>
+            </>
           ) : (
             <StatsHub rooms={rooms} profiles={profiles} sessions={sessions} />
           )}

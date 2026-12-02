@@ -1,8 +1,8 @@
-import { Lock, Plus, ShieldCheck, UserCheck, X } from 'lucide-react';
+import { Lock, Plus, ShieldCheck, Sparkles, UserCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { AVATARS } from '../lib/avatars';
 import { playSoftTap } from '../lib/sounds';
-import { createProfile, verifyProfilePin } from '../lib/store';
+import { createProfile, updateProfileAvatar, verifyProfilePin } from '../lib/store';
 import type { Profile } from '../types/spades';
 import { AvatarBadge } from './AvatarBadge';
 
@@ -23,9 +23,11 @@ export function ProfileModal({
   onProfilesChanged,
   onClose,
 }: ProfileModalProps) {
-  const [tab, setTab] = useState<'pick' | 'create'>(profiles.length > 0 ? 'pick' : 'create');
+  const [tab, setTab] = useState<'pick' | 'create' | 'avatar'>(
+    profiles.length > 0 ? 'pick' : 'create'
+  );
   const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState(AVATARS[0].id);
+  const [avatar, setAvatar] = useState(currentProfile?.avatar ?? AVATARS[0].id);
   const [pin, setPin] = useState('');
   const [pinPromptProfile, setPinPromptProfile] = useState<Profile | null>(null);
   const [enteredPin, setEnteredPin] = useState('');
@@ -51,7 +53,7 @@ export function ProfileModal({
     try {
       const ok = await verifyProfilePin(pinPromptProfile, enteredPin);
       if (!ok) {
-        setError('Incorrect 4-digit PIN. Try again.');
+        setError('Wrong PIN. Try again.');
       } else {
         onSelectProfile(pinPromptProfile);
       }
@@ -64,7 +66,7 @@ export function ProfileModal({
     e.preventDefault();
     setError(null);
     if (pin && !/^\d{4}$/.test(pin)) {
-      setError('Optional PIN must be exactly 4 digits.');
+      setError('PIN must be 4 digits.');
       return;
     }
     setBusy(true);
@@ -80,11 +82,27 @@ export function ProfileModal({
     }
   };
 
+  const handleSaveAvatar = async (newAvatarId: string) => {
+    if (!currentProfile) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const updated = await updateProfileAvatar(currentProfile.id, newAvatarId);
+      playSoftTap();
+      onProfilesChanged();
+      onSelectProfile(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update avatar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="modal-backdrop" onClick={canClose ? onClose : undefined}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>{pinPromptProfile ? `Unlock ${pinPromptProfile.name}` : 'Player Profile'}</h2>
+          <h2>{pinPromptProfile ? `Unlock ${pinPromptProfile.name}` : "Who's Playing?"}</h2>
           {canClose && (
             <button className="icon-btn" onClick={onClose} aria-label="Close">
               <X size={18} />
@@ -98,9 +116,9 @@ export function ProfileModal({
           <form onSubmit={handleVerifyPin}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginBottom: 18 }}>
               <AvatarBadge avatarId={pinPromptProfile.avatar} size="lg" />
-              <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{pinPromptProfile.name}</div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                Enter your 4-digit PIN to claim this profile
+              <div style={{ fontWeight: 800, fontSize: '1.08rem' }}>{pinPromptProfile.name}</div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Enter your 4-digit PIN
               </div>
             </div>
 
@@ -138,7 +156,7 @@ export function ProfileModal({
           </form>
         ) : (
           <>
-            <div className="segmented-row" style={{ marginBottom: 16 }}>
+            <div className="segmented-row" style={{ marginBottom: 14 }}>
               <button
                 type="button"
                 className={`seg-btn ${tab === 'pick' ? 'selected' : ''}`}
@@ -147,9 +165,23 @@ export function ProfileModal({
                   setError(null);
                 }}
               >
-                <UserCheck size={15} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                Choose Player ({profiles.length})
+                <UserCheck size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                Players
               </button>
+              {currentProfile && (
+                <button
+                  type="button"
+                  className={`seg-btn ${tab === 'avatar' ? 'selected' : ''}`}
+                  onClick={() => {
+                    setAvatar(currentProfile.avatar);
+                    setTab('avatar');
+                    setError(null);
+                  }}
+                >
+                  <Sparkles size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                  My Avatar
+                </button>
+              )}
               <button
                 type="button"
                 className={`seg-btn ${tab === 'create' ? 'selected' : ''}`}
@@ -158,17 +190,17 @@ export function ProfileModal({
                   setError(null);
                 }}
               >
-                <Plus size={15} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                New Player
+                <Plus size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                New
               </button>
             </div>
 
             {tab === 'pick' ? (
               profiles.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '18px 8px', color: 'var(--text-secondary)' }}>
-                  <p style={{ margin: '0 0 14px' }}>No player profiles yet. Create your profile in 2 seconds!</p>
+                  <p style={{ margin: '0 0 14px' }}>No players yet—jump in and make a profile!</p>
                   <button className="btn btn-gold" onClick={() => setTab('create')}>
-                    <Plus size={16} /> Create First Profile
+                    <Plus size={16} /> Create Profile
                   </button>
                 </div>
               ) : (
@@ -188,13 +220,13 @@ export function ProfileModal({
                         onClick={() => handlePick(p)}
                       >
                         <AvatarBadge avatarId={p.avatar} size="md" />
-                        <div style={{ fontWeight: 700, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: 4 }}>
                           {p.name}
                           {p.pin_hash && <Lock size={12} color="var(--gold-main)" />}
                         </div>
                         {isCurrent && (
-                          <span style={{ fontSize: '0.7rem', color: 'var(--gold-bright)', fontWeight: 700 }}>
-                            Active
+                          <span style={{ fontSize: '0.7rem', color: 'var(--gold-bright)', fontWeight: 800 }}>
+                            Playing as you
                           </span>
                         )}
                       </button>
@@ -202,11 +234,31 @@ export function ProfileModal({
                   })}
                 </div>
               )
+            ) : tab === 'avatar' && currentProfile ? (
+              <div>
+                <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginBottom: 12 }}>
+                  Tap any icon to update <strong style={{ color: 'var(--ivory)' }}>{currentProfile.name}</strong>&apos;s look:
+                </div>
+                <div className="avatar-picker-grid">
+                  {AVATARS.map((av) => (
+                    <button
+                      key={av.id}
+                      type="button"
+                      disabled={busy}
+                      className={`avatar-pick-btn ${currentProfile.avatar === av.id ? 'selected' : ''}`}
+                      onClick={() => handleSaveAvatar(av.id)}
+                    >
+                      <AvatarBadge avatarId={av.id} size="sm" />
+                      <span>{av.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ) : (
               <form onSubmit={handleCreate}>
                 <div style={{ marginBottom: 14 }}>
                   <label className="field-label" htmlFor="new-profile-name">
-                    Display Name
+                    Name
                   </label>
                   <input
                     id="new-profile-name"
@@ -221,7 +273,7 @@ export function ProfileModal({
                 </div>
 
                 <div style={{ marginBottom: 14 }}>
-                  <span className="field-label">Choose Table Emblem</span>
+                  <span className="field-label">Pick Your Avatar</span>
                   <div className="avatar-picker-grid">
                     {AVATARS.map((av) => (
                       <button
@@ -231,15 +283,15 @@ export function ProfileModal({
                         onClick={() => setAvatar(av.id)}
                       >
                         <AvatarBadge avatarId={av.id} size="sm" />
-                        <span>{av.label.split(' ')[1] ?? av.label}</span>
+                        <span>{av.label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <div style={{ marginBottom: 18 }}>
+                <div style={{ marginBottom: 16 }}>
                   <label className="field-label" htmlFor="new-profile-pin">
-                    Optional 4-Digit PIN (leave blank for 1-tap sign-in)
+                    4-Digit PIN (Optional)
                   </label>
                   <input
                     id="new-profile-pin"
@@ -247,7 +299,7 @@ export function ProfileModal({
                     inputMode="numeric"
                     maxLength={4}
                     className="text-input"
-                    placeholder="Optional 4 digits"
+                    placeholder="Leave blank for 1-tap login"
                     value={pin}
                     onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   />
@@ -259,7 +311,7 @@ export function ProfileModal({
                   className="btn btn-gold btn-lg btn-full"
                   disabled={busy || !name.trim()}
                 >
-                  Sit Down as {name.trim() || 'Player'}
+                  Let&apos;s Play as {name.trim() || '...'}
                 </button>
               </form>
             )}

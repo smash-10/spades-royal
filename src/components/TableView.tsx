@@ -1527,16 +1527,14 @@ export function TableView({
             {room.status === 'lobby' && (
               <div className="center-pill-card">
                 <div className="center-kicker">
-                  {isVirtual ? '♠ Virtual Deck · ' : ''}
-                  {room.mode === 'partners'
-                    ? '2v2 Partnerships · Across = Partners'
-                    : '4-Player Cutthroat'}
+                  {isVirtual ? '♠ Virtual · ' : ''}
+                  {room.mode === 'partners' ? '2v2 · Partners Sit Across' : 'Cutthroat Solo'}
                 </div>
-                <div className="center-headline">{filledSeatsCount} / 4 Players Seated</div>
+                <div className="center-headline">{filledSeatsCount} / 4 Seated</div>
                 <div className="center-sub">
                   {isVirtual
-                    ? 'Invite friends via QR code, or add smart AI Bots to play right now!'
-                    : 'Tap an open seat around the rail, or share the QR code so friends join on their phones.'}
+                    ? 'Invite friends or drop in AI bots.'
+                    : 'Tap a seat or share the QR code.'}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
@@ -1545,7 +1543,7 @@ export function TableView({
                     className="btn btn-ivory btn-sm btn-full"
                     onClick={() => setShowQr(true)}
                   >
-                    <QrCode size={15} /> Show QR &amp; Room Code ({room.code})
+                    <QrCode size={15} /> QR &amp; Code ({room.code})
                   </button>
 
                   {isHost && (
@@ -1556,7 +1554,7 @@ export function TableView({
                         disabled={busy}
                         onClick={() => runAction(() => rotateLobbyDealer(room.code))}
                       >
-                        <Dices size={15} /> First Dealer:{' '}
+                        <Dices size={15} /> Dealer:{' '}
                         {room.seats[room.dealer_seat]?.name ?? SEAT_LABELS[room.dealer_seat]}
                       </button>
 
@@ -1567,7 +1565,7 @@ export function TableView({
                           disabled={busy}
                           onClick={() => runAction(() => fillEmptySeatsWithBots(room.code))}
                         >
-                          <Bot size={15} /> Fill Open Seats with AI Bots
+                          <Bot size={15} /> Add AI Bots
                         </button>
                       )}
 
@@ -1578,7 +1576,7 @@ export function TableView({
                           disabled={busy}
                           onClick={() => runAction(() => fillSamplePlayers(room.code))}
                         >
-                          <Users size={15} /> Fill Demo Players (Preview)
+                          <Users size={15} /> Fill Demo Seats
                         </button>
                       )}
 
@@ -1589,7 +1587,7 @@ export function TableView({
                         disabled={busy || filledSeatsCount < 4}
                         onClick={() => runAction(() => startGame(room.code))}
                       >
-                        <Play size={16} /> Deal Cards &amp; Start
+                        <Play size={16} /> Deal &amp; Start
                       </button>
                     </>
                   )}
@@ -1599,18 +1597,16 @@ export function TableView({
 
             {room.status === 'bidding' && (
               <div className="center-pill-card">
-                <div className="center-kicker">
-                  Round {room.current_round} · {isVirtual ? 'Virtual Bidding' : 'Bidding'}
-                </div>
+                <div className="center-kicker">Round {room.current_round} · Bidding</div>
                 <div className="center-headline">
                   {activeBidderSeat !== null
                     ? activeBidderSeat === mySeatIndex
-                      ? 'Your Turn to Bid!'
-                      : `${room.seats[activeBidderSeat]?.name ?? 'Player'}'s Turn`
+                      ? 'Your Bid!'
+                      : `${room.seats[activeBidderSeat]?.name ?? 'Player'}'s Bid`
                     : 'All Bids In'}
                 </div>
                 <div className="center-sub tabular">
-                  Table Total: <strong>{totalBids}</strong> / 13 tricks
+                  Table Bid: <strong>{totalBids}</strong> / 13
                 </div>
                 <div className="bid-order-pills">
                   {bidOrder.map((s) => {
@@ -1633,20 +1629,20 @@ export function TableView({
             {!isVirtual && room.status === 'playing' && (
               <div className="center-pill-card playing-stage">
                 <CenterTrickFan />
-                <div className="center-kicker">Hand in Progress · Round {room.current_round}</div>
-                <div className="center-headline">Play Your Hand!</div>
+                <div className="center-kicker">Round {room.current_round}</div>
+                <div className="center-headline">Play the Hand</div>
                 <div className="center-sub">
-                  <strong>{room.seats[firstLeadSeat]?.name}</strong> leads · Table Bid{' '}
-                  <strong className="tabular">{totalBids} / 13</strong>
+                  <strong>{room.seats[firstLeadSeat]?.name}</strong> leads · Bid{' '}
+                  <strong className="tabular">{totalBids}/13</strong>
                 </div>
 
                 {room.mode === 'partners' && (
                   <div className="team-bid-summary tabular">
                     <span className="team-bid-pill gold">
-                      Gold Bid: <strong>{teamABid}</strong>
+                      N/S Bid: <strong>{teamABid}</strong>
                     </span>
                     <span className="team-bid-pill ivory">
-                      Ivory Bid: <strong>{teamBBid}</strong>
+                      E/W Bid: <strong>{teamBBid}</strong>
                     </span>
                   </div>
                 )}
@@ -1662,18 +1658,16 @@ export function TableView({
                     runAction(() => beginTrickEntry(room.code));
                   }}
                 >
-                  Hand Finished — Enter Tricks <ArrowRight size={16} />
+                  Enter Books Won <ArrowRight size={16} />
                 </button>
               </div>
             )}
 
             {!isVirtual && room.status === 'tricks' && (
               <div className="center-pill-card">
-                <div className="center-kicker">Round {room.current_round} · Count Books</div>
-                <div className="center-headline">Enter Tricks Won</div>
-                <div className="center-sub">
-                  Each player enters their books. All 4 must total 13.
-                </div>
+                <div className="center-kicker">Round {room.current_round}</div>
+                <div className="center-headline">Books Won</div>
+                <div className="center-sub">All 4 counts must total 13.</div>
 
                 <div
                   className={`trick-sum-pill tabular ${
