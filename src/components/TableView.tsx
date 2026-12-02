@@ -75,6 +75,7 @@ import {
 } from '../lib/store';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
 import {
+  applyOptimisticCardPlay,
   chooseBotBid,
   chooseBotCard,
   formatRank,
@@ -100,6 +101,7 @@ interface TableViewProps {
   isFullscreen?: boolean;
   fullscreenSupported?: boolean;
   onToggleFullscreen?: () => void;
+  onOptimisticRoom?: (room: Room) => void;
   onExitTable: () => void;
   onOpenRoomCode: (code: string) => void;
   onSwitchLocalProfile?: (profileId: string) => void;
@@ -188,6 +190,7 @@ export function TableView({
   isFullscreen,
   fullscreenSupported,
   onToggleFullscreen,
+  onOptimisticRoom,
   onExitTable,
   onOpenRoomCode,
   onSwitchLocalProfile,
@@ -197,6 +200,11 @@ export function TableView({
   const [showLastTrick, setShowLastTrick] = useState(false);
   const [showQuickChat, setShowQuickChat] = useState(false);
   const [activeChatMsg, setActiveChatMsg] = useState<TableQuickMessage | null>(null);
+  const [pendingNilConfirm, setPendingNilConfirm] = useState<{
+    seatIndex: SeatIndex;
+    blindNil: boolean;
+    isEdit: boolean;
+  } | null>(null);
   const [proxySeat, setProxySeat] = useState<SeatIndex | null>(null);
   const [hostEditingBidSeat, setHostEditingBidSeat] = useState<SeatIndex | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -320,6 +328,11 @@ export function TableView({
     const timer = window.setTimeout(() => {
       setQueuedCardId(null);
       setSelectedCardId(null);
+      const optimistic = applyOptimisticCardPlay(room, mySeatIndex, cardToPlay);
+      if (optimistic && onOptimisticRoom) {
+        playCardSnap();
+        onOptimisticRoom(optimistic);
+      }
       playVirtualCard({
         roomCode: room.code,
         seatIndex: mySeatIndex,
@@ -327,10 +340,10 @@ export function TableView({
       }).catch((err) => {
         setError(err instanceof Error ? err.message : 'Auto-play failed.');
       });
-    }, 240);
+    }, 200);
 
     return () => window.clearTimeout(timer);
-  }, [isMyVirtualPlayTurn, queuedCardId, busy, mySeatIndex, legalCardIds, room.code]);
+  }, [isMyVirtualPlayTurn, queuedCardId, busy, mySeatIndex, legalCardIds, room, onOptimisticRoom]);
 
   // Sound effects, banners, and celebration bursts
   useEffect(() => {
@@ -412,6 +425,7 @@ export function TableView({
 
   useEffect(() => {
     setHostEditingBidSeat(null);
+    setPendingNilConfirm(null);
     botBidKeyRef.current = null;
     if (room.status !== 'tricks') {
       setProxySeat(null);
@@ -443,10 +457,10 @@ export function TableView({
   useEffect(() => {
     if (!isVirtual || !vs) return;
 
-    // 1. Trick sweep: Host sweeps at 1.35s; any other seated player backs up at 3.2s if host phone sleeps!
+    // 1. Trick sweep: Host sweeps smoothly at 1.15s; backup at 3.0s if host phone sleeps!
     if (room.status === 'playing' && vs.trickComplete) {
       if (!isHost && mySeatIndex === null) return;
-      const delay = isHost ? 1350 : 3200;
+      const delay = isHost ? 1150 : 3000;
       const timer = window.setTimeout(() => {
         collectCompletedTrick(room.code).catch(() => {});
       }, delay);
@@ -479,32 +493,37 @@ export function TableView({
               botBidKeyRef.current = null;
             }
           });
-        }, 950);
+        }, 900);
         return () => window.clearTimeout(timer);
       }
     }
 
-    // 3. Bot card play turn
+    // 3. Bot card play turn (brisk 520ms cadence + instant optimistic render for smooth flow)
     if (room.status === 'playing' && !vs.trickComplete) {
       const seat = room.seats[vs.turnSeat];
       if (seat?.isBot) {
         const hand = vs.hands[vs.turnSeat] ?? [];
+        const botSeat = vs.turnSeat;
         if (hand.length > 0) {
           const timer = window.setTimeout(() => {
-            const card = chooseBotCard(hand, vs, room, vs.turnSeat);
+            const card = chooseBotCard(hand, vs, room, botSeat);
             if (card) {
+              const optimistic = applyOptimisticCardPlay(room, botSeat, card.id);
+              if (optimistic && onOptimisticRoom) {
+                onOptimisticRoom(optimistic);
+              }
               playVirtualCard({
                 roomCode: room.code,
-                seatIndex: vs.turnSeat,
+                seatIndex: botSeat,
                 cardId: card.id,
               }).catch(() => {});
             }
-          }, 680);
+          }, 520);
           return () => window.clearTimeout(timer);
         }
       }
     }
-  }, [isVirtual, isHost, mySeatIndex, room, vs, activeBidderSeat, wakeTick]);
+  }, [isVirtual, isHost, mySeatIndex, room, vs, activeBidderSeat, wakeTick, onOptimisticRoom]);
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -522,6 +541,23 @@ export function TableView({
       window.clearTimeout(safetyTimer);
       setBusy(false);
     }
+  };
+
+  const playCardFast = (cardId: string) => {
+    if (mySeatIndex === null) return;
+    setSelectedCardId(null);
+    setQueuedCardId(null);
+    const optimistic = applyOptimisticCardPlay(room, mySeatIndex, cardId);
+    if (optimistic && onOptimisticRoom) {
+      onOptimisticRoom(optimistic);
+    }
+    runAction(() =>
+      playVirtualCard({
+        roomCode: room.code,
+        seatIndex: mySeatIndex,
+        cardId,
+      })
+    );
   };
 
   const handleSeatClick = (seatIdx: SeatIndex) => {
@@ -547,6 +583,30 @@ export function TableView({
   };
 
   /**
+   * Swipe Up on a card: immediately plays if it's your turn (and legal),
+   * or immediately queues it for AUTO play when your turn arrives!
+   */
+  const handleSwipeUpHandCard = (cardId: string) => {
+    if (mySeatIndex === null || busy || room.status !== 'playing') return;
+
+    if (isMyVirtualPlayTurn) {
+      if (!legalCardIds.has(cardId)) return;
+      playCardFast(cardId);
+      return;
+    }
+
+    if (queuedCardId === cardId) {
+      playSoftTap();
+      setQueuedCardId(null);
+      setSelectedCardId(null);
+    } else {
+      playChipSound();
+      setQueuedCardId(cardId);
+      setSelectedCardId(null);
+    }
+  };
+
+  /**
    * Strict Double-Tap to Play (on your turn) + Double-Tap to Queue Auto-Play (before your turn)!
    */
   const handleTapHandCard = (cardId: string) => {
@@ -557,20 +617,11 @@ export function TableView({
     const isDoubleTap = Boolean(prev && prev.cardId === cardId && now - prev.ts <= DOUBLE_TAP_WINDOW_MS);
     lastTapRef.current = isDoubleTap ? null : { cardId, ts: now };
 
-    // On your turn: require genuine double-tap on a legal card to play
     if (isMyVirtualPlayTurn) {
       if (!legalCardIds.has(cardId)) return;
 
       if (isDoubleTap) {
-        setSelectedCardId(null);
-        setQueuedCardId(null);
-        runAction(() =>
-          playVirtualCard({
-            roomCode: room.code,
-            seatIndex: mySeatIndex,
-            cardId,
-          })
-        );
+        playCardFast(cardId);
       } else {
         playSoftTap();
         setSelectedCardId(cardId);
@@ -578,7 +629,6 @@ export function TableView({
       return;
     }
 
-    // Not your turn: allow double-tap to pre-queue auto-play (or tap queued card to cancel!)
     if (queuedCardId === cardId) {
       playSoftTap();
       setQueuedCardId(null);
@@ -718,33 +768,6 @@ export function TableView({
           <div className="sp-top-center">{renderSpAvatar(visualSeats.top, 'top')}</div>
 
           <div className="sp-top-right">
-            {/* Spades Plus Dual Team Score & Bags Widget */}
-            <button
-              type="button"
-              className="sp-score-widget tabular"
-              onClick={() => setShowScorecard(true)}
-              title="Tap for full Scorecard"
-            >
-              {room.mode === 'partners' ? (
-                <>
-                  <div className="sp-sw-col mine">
-                    <span className="sp-sw-bags">💰 {bags[myTeamKey] ?? 0}</span>
-                    <span className="sp-sw-pts">{scores[myTeamKey] ?? 0}</span>
-                  </div>
-                  <div className="sp-sw-divider" />
-                  <div className="sp-sw-col opp">
-                    <span className="sp-sw-bags">💰 {bags[oppTeamKey] ?? 0}</span>
-                    <span className="sp-sw-pts">{scores[oppTeamKey] ?? 0}</span>
-                  </div>
-                </>
-              ) : (
-                <div className="sp-sw-solo">
-                  <span>Me: {scores[String(mySeatIndex ?? 0)] ?? 0}</span>
-                  <span style={{ opacity: 0.65 }}>/{room.rules.targetScore}</span>
-                </div>
-              )}
-            </button>
-
             <button
               type="button"
               className="sp-ctrl-icon chat-btn"
@@ -814,6 +837,53 @@ export function TableView({
               </span>
             </div>
 
+            {/* Larger, Lower On-Table Score & Bags Plaque (high visibility on the green felt!) */}
+            <button
+              type="button"
+              className="sp-felt-score-bags tabular"
+              onClick={() => setShowScorecard(true)}
+              title="Tap for full Scorecard"
+            >
+              {room.mode === 'partners' ? (
+                <>
+                  <div className="sp-fsb-team mine">
+                    <span className="sp-fsb-pts">{scores[myTeamKey] ?? 0}</span>
+                    <span
+                      className={`sp-fsb-bags ${
+                        room.rules.bagPenaltyThreshold > 0 &&
+                        (bags[myTeamKey] ?? 0) >= room.rules.bagPenaltyThreshold - 2
+                          ? 'warn'
+                          : ''
+                      }`}
+                    >
+                      💰 {bags[myTeamKey] ?? 0}
+                      {room.rules.bagPenaltyThreshold > 0 ? `/${room.rules.bagPenaltyThreshold}` : ''}
+                    </span>
+                  </div>
+                  <div className="sp-fsb-divider" />
+                  <div className="sp-fsb-team opp">
+                    <span className="sp-fsb-pts">{scores[oppTeamKey] ?? 0}</span>
+                    <span
+                      className={`sp-fsb-bags ${
+                        room.rules.bagPenaltyThreshold > 0 &&
+                        (bags[oppTeamKey] ?? 0) >= room.rules.bagPenaltyThreshold - 2
+                          ? 'warn'
+                          : ''
+                      }`}
+                    >
+                      💰 {bags[oppTeamKey] ?? 0}
+                      {room.rules.bagPenaltyThreshold > 0 ? `/${room.rules.bagPenaltyThreshold}` : ''}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="sp-fsb-solo">
+                  <span className="sp-fsb-pts">{scores[String(mySeatIndex ?? 0)] ?? 0} pts</span>
+                  <span className="sp-fsb-bags">💰 {bags[String(mySeatIndex ?? 0)] ?? 0} bags</span>
+                </div>
+              )}
+            </button>
+
             {error && <div className="sp-floating-error">{error}</div>}
             {queueNotice && <div className="sp-floating-notice">{queueNotice}</div>}
 
@@ -834,7 +904,7 @@ export function TableView({
                   if (!played) return null;
                   const isWinner = vs.trickComplete && vs.trickWinnerSeat === played.seatIndex;
                   return (
-                    <div key={slot} className={`sp-played-card sp-slot-${slot} pop-in`}>
+                    <div key={played.card.id} className={`sp-played-card sp-slot-${slot} card-land`}>
                       <VirtualPlayCard card={played.card} size="table" winner={isWinner} />
                     </div>
                   );
@@ -853,8 +923,8 @@ export function TableView({
                 ) : isMyVirtualPlayTurn ? (
                   <span className="sp-turn-prompt your-turn">
                     {selectedCardId
-                      ? 'Double-tap card to play'
-                      : 'Your turn — double-tap a card'}
+                      ? 'Swipe up or double-tap to play'
+                      : 'Your turn — swipe up or double-tap'}
                   </span>
                 ) : queuedCardObj ? (
                   <span className="sp-turn-prompt queued">
@@ -863,7 +933,7 @@ export function TableView({
                   </span>
                 ) : (
                   <span className="sp-turn-prompt">
-                    {room.seats[vs.turnSeat]?.name}&apos;s turn · Double-tap to queue
+                    {room.seats[vs.turnSeat]?.name}&apos;s turn · Swipe up or double-tap to queue
                   </span>
                 )}
               </div>
@@ -898,6 +968,7 @@ export function TableView({
                           } as React.CSSProperties
                         }
                         onClick={() => handleTapHandCard(card.id)}
+                        onSwipeUp={() => handleSwipeUpHandCard(card.id)}
                       />
                     );
                   })}
@@ -1667,17 +1738,14 @@ export function TableView({
                 type="button"
                 className="nil-btn blind-nil"
                 disabled={busy}
-                onClick={() =>
-                  runAction(async () => {
-                    await submitBid({
-                      roomCode: room.code,
-                      seatIndex: targetBidSeat,
-                      bid: 0,
-                      blindNil: true,
-                      expectedRound: room.current_round,
-                    });
-                  })
-                }
+                onClick={() => {
+                  playSoftTap();
+                  setPendingNilConfirm({
+                    seatIndex: targetBidSeat,
+                    blindNil: true,
+                    isEdit: false,
+                  });
+                }}
               >
                 <span>★</span> Bid Blind Nil (+{room.rules.blindNilPoints})
               </button>
@@ -1700,21 +1768,14 @@ export function TableView({
                   type="button"
                   className="nil-btn nil"
                   disabled={busy}
-                  onClick={() =>
-                    runAction(async () => {
-                      await submitBid({
-                        roomCode: room.code,
-                        seatIndex: targetBidSeat,
-                        bid: 0,
-                        blindNil: false,
-                        expectedRound: room.current_round,
-                        allowEditExisting: hostEditingBidSeat !== null,
-                        isHostOverride: isHost && hostEditingBidSeat !== null,
-                      });
-                      setHostEditingBidSeat(null);
-                      setProxySeat(null);
-                    })
-                  }
+                  onClick={() => {
+                    playSoftTap();
+                    setPendingNilConfirm({
+                      seatIndex: targetBidSeat,
+                      blindNil: false,
+                      isEdit: hostEditingBidSeat !== null,
+                    });
+                  }}
                 >
                   <span>♠</span> Nil <small>(+{room.rules.nilPoints})</small>
                 </button>
@@ -1727,21 +1788,14 @@ export function TableView({
                     !canBidBlindNil(room, targetBidSeat) ||
                     (isVirtual && targetBidSeat === mySeatIndex && virtualHandRevealed)
                   }
-                  onClick={() =>
-                    runAction(async () => {
-                      await submitBid({
-                        roomCode: room.code,
-                        seatIndex: targetBidSeat,
-                        bid: 0,
-                        blindNil: true,
-                        expectedRound: room.current_round,
-                        allowEditExisting: hostEditingBidSeat !== null,
-                        isHostOverride: isHost && hostEditingBidSeat !== null,
-                      });
-                      setHostEditingBidSeat(null);
-                      setProxySeat(null);
-                    })
-                  }
+                  onClick={() => {
+                    playSoftTap();
+                    setPendingNilConfirm({
+                      seatIndex: targetBidSeat,
+                      blindNil: true,
+                      isEdit: hostEditingBidSeat !== null,
+                    });
+                  }}
                 >
                   <span>★</span> Blind Nil <small>(+{room.rules.blindNilPoints})</small>
                 </button>
@@ -2012,6 +2066,74 @@ export function TableView({
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {pendingNilConfirm && (
+        <div className="modal-backdrop" onClick={() => setPendingNilConfirm(null)}>
+          <div
+            className="modal-card"
+            style={{ maxWidth: 400, textAlign: 'center' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header" style={{ justifyContent: 'center', marginBottom: 10 }}>
+              <h2>
+                {pendingNilConfirm.blindNil ? '★ Confirm Blind Nil?' : '♠ Confirm Nil Bid?'}
+              </h2>
+            </div>
+
+            <p style={{ margin: '0 0 18px', fontSize: '0.94rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              {pendingNilConfirm.blindNil ? (
+                <>
+                  Going <strong style={{ color: '#ffb8bd' }}>Blind Nil</strong> without looking at your cards awards{' '}
+                  <strong style={{ color: 'var(--success)' }}>+{room.rules.blindNilPoints} pts</strong> if you take{' '}
+                  <strong>0 tricks</strong>, or{' '}
+                  <strong style={{ color: 'var(--danger)' }}>-{room.rules.blindNilPoints} pts</strong> if you take even one!
+                </>
+              ) : (
+                <>
+                  Going <strong style={{ color: 'var(--gold-light)' }}>Nil</strong> awards{' '}
+                  <strong style={{ color: 'var(--success)' }}>+{room.rules.nilPoints} pts</strong> if you take{' '}
+                  <strong>0 tricks</strong>, or{' '}
+                  <strong style={{ color: 'var(--danger)' }}>-{room.rules.nilPoints} pts</strong> if you win even one!
+                </>
+              )}
+            </p>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                type="button"
+                className="btn btn-surface btn-full"
+                onClick={() => setPendingNilConfirm(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`btn btn-full ${pendingNilConfirm.blindNil ? 'btn-danger' : 'btn-gold'}`}
+                disabled={busy}
+                onClick={() => {
+                  const confirm = pendingNilConfirm;
+                  setPendingNilConfirm(null);
+                  runAction(async () => {
+                    await submitBid({
+                      roomCode: room.code,
+                      seatIndex: confirm.seatIndex,
+                      bid: 0,
+                      blindNil: confirm.blindNil,
+                      expectedRound: room.current_round,
+                      allowEditExisting: confirm.isEdit,
+                      isHostOverride: isHost && confirm.isEdit,
+                    });
+                    setHostEditingBidSeat(null);
+                    setProxySeat(null);
+                  });
+                }}
+              >
+                {pendingNilConfirm.blindNil ? 'Yes, Go Blind Nil!' : 'Yes, Go Nil!'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

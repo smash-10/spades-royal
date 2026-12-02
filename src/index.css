@@ -4374,3 +4374,210 @@ button:disabled {
     transform: translateY(-10px) scale(0.96);
   }
 }
+
+/* ==========================================
+   SWIPE-UP CARDS, 60FPS GPU SMOOTHNESS & ON-TABLE BAGS PLAQUE
+   ========================================== */
+
+/* Smooth GPU-composited card dragging & zero browser scroll hijack while swiping a card */
+.sp-hand-fan .vcard-hand {
+  touch-action: none;
+  will-change: transform;
+}
+
+.sp-hand-fan .vcard-hand.dragging {
+  transition: none !important;
+  z-index: 30 !important;
+  border-color: var(--gold-bright);
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.62);
+}
+
+.sp-hand-fan .vcard-hand.swipe-ready {
+  border: 3px solid #76ff98;
+  box-shadow: 0 0 0 4px rgba(118, 255, 152, 0.55), 0 22px 38px rgba(0, 0, 0, 0.65);
+}
+
+.vcard-auto-tag.swipe-ready {
+  background: linear-gradient(180deg, #b8ffd0 0%, #39c96d 100%);
+  color: #052610;
+}
+
+/* Silky pure-GPU entrance for played cards (no layout reflows or re-trigger jumps) */
+.card-land {
+  will-change: transform, opacity;
+  animation: cardLandSmooth 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cardLandSmooth {
+  0% {
+    opacity: 0.25;
+    scale: 0.86;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Replace heavy box-shadow animation on turn ring with pure GPU opacity/scale pulse */
+.sp-avatar-ring.turn-glow,
+.sp-me-ring.turn-glow {
+  animation: none;
+  box-shadow: 0 0 0 3.5px #66ff88;
+}
+
+.sp-avatar-ring.turn-glow::after,
+.sp-me-ring.turn-glow::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 3px solid #80ff9f;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: gpuRingPulse 1.3s ease-in-out infinite;
+}
+
+@keyframes gpuRingPulse {
+  0%, 100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(1.13);
+  }
+}
+
+/* Larger, Lower On-Table Score & Bags Plaque directly on the green felt */
+.sp-felt-score-bags {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: rgba(7, 20, 12, 0.8);
+  border: 1.5px solid rgba(244, 214, 132, 0.45);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.44);
+  cursor: pointer;
+}
+
+.sp-fsb-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  line-height: 1.05;
+}
+
+.sp-fsb-pts {
+  font-size: 1.18rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+.sp-fsb-team.mine .sp-fsb-pts {
+  color: #ff7a8f;
+}
+
+.sp-fsb-team.opp .sp-fsb-pts {
+  color: #7ac8ff;
+}
+
+.sp-fsb-bags {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(245, 218, 136, 0.16);
+  border: 1px solid rgba(245, 218, 136, 0.42);
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #ffe799;
+}
+
+.sp-fsb-bags.warn {
+  background: rgba(236, 96, 105, 0.3);
+  border-color: #ff8e96;
+  color: #ffd7da;
+}
+
+.sp-fsb-divider {
+  width: 1.5px;
+  height: 36px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.sp-fsb-solo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sp-fsb-solo .sp-fsb-pts {
+  color: var(--gold-light);
+}
+
+/* Keep Right Opponent positioned cleanly below the larger on-table Score & Bags plaque */
+.sp-player-right {
+  top: 40%;
+}
+
+.sp-player-left {
+  top: 40%;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .sp-felt-score-bags {
+    top: 8px;
+    right: 12px;
+    padding: 5px 12px;
+    gap: 10px;
+  }
+
+  .sp-fsb-pts {
+    font-size: 1.08rem;
+  }
+
+  .sp-fsb-bags {
+    font-size: 0.88rem;
+    padding: 2px 7px;
+  }
+
+  .sp-fsb-divider {
+    height: 30px;
+  }
+
+  /* Lower left & right opponents slightly so the on-table Bags plaque never touches them */
+  .sp-player-left,
+  .sp-player-right {
+    top: 42%;
+  }
+}
+
+@media (max-width: 620px) and (orientation: portrait) {
+  .sp-felt-score-bags {
+    top: 76px;
+    right: 8px;
+    padding: 5px 10px;
+    gap: 8px;
+  }
+
+  .sp-fsb-pts {
+    font-size: 1rem;
+  }
+
+  .sp-fsb-bags {
+    font-size: 0.84rem;
+  }
+
+  .sp-player-left,
+  .sp-player-right {
+    top: 38%;
+  }
+}

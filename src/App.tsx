@@ -133,11 +133,16 @@ export function App() {
 
   useEffect(() => {
     refreshAll();
+  }, [refreshAll]);
+
+  useEffect(() => {
+    // Pause global 150-room refetch while actively playing a table so every card play stays silky 60fps
+    if (activeRoomCode) return;
     const unsub = subscribeToGlobal(() => {
       refreshAll();
     });
     return unsub;
-  }, [refreshAll]);
+  }, [activeRoomCode, refreshAll]);
 
   // Load & subscribe to the active room
   useEffect(() => {
@@ -374,6 +379,7 @@ export function App() {
           isFullscreen={isFullscreen}
           fullscreenSupported={fullscreenSupported}
           onToggleFullscreen={toggleFullscreen}
+          onOptimisticRoom={setActiveRoom}
           onExitTable={handleExitTable}
           onOpenRoomCode={handleOpenRoom}
           onSwitchLocalProfile={!isSupabaseConfigured ? handleSwitchLocalProfile : undefined}

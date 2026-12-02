@@ -271,3 +271,62 @@ export function chooseBotCard(
   // Cannot win: slough lowest garbage card
   return sortedAsc[0];
 }
+
+export function applyOptimisticCardPlay(
+  room: Room,
+  seatIndex: SeatIndex,
+  cardId: string
+): Room | null {
+  const vs = room.virtual_state;
+  if (!vs || room.status !== 'playing' || vs.trickComplete || vs.turnSeat !== seatIndex) {
+    return null;
+  }
+  const hand = vs.hands[seatIndex] ?? [];
+  const chosen = hand.find((c) => c.id === cardId);
+  if (!chosen) return null;
+
+  const legal = getLegalCards(hand, vs.currentTrick, vs.spadesBroken);
+  if (!legal.some((c) => c.id === chosen.id)) return null;
+
+  const nextHand = hand.filter((c) => c.id !== chosen.id);
+  const nextHands = { ...vs.hands, [seatIndex]: nextHand };
+  const nextTrick = [...vs.currentTrick, { seatIndex, card: chosen }];
+  const justBroke = !vs.spadesBroken && chosen.suit === 'spades';
+  const nextBroken = vs.spadesBroken || chosen.suit === 'spades';
+
+  if (nextTrick.length < 4) {
+    return {
+      ...room,
+      virtual_state: {
+        ...vs,
+        hands: nextHands,
+        currentTrick: nextTrick,
+        spadesBroken: nextBroken,
+        spadesJustBroken: justBroke,
+        turnSeat: ((seatIndex + 1) % 4) as SeatIndex,
+      },
+    };
+  }
+
+  const winnerSeat = determineTrickWinner(nextTrick);
+  return {
+    ...room,
+    current_tricks: {
+      0: room.current_tricks[0] ?? 0,
+      1: room.current_tricks[1] ?? 0,
+      2: room.current_tricks[2] ?? 0,
+      3: room.current_tricks[3] ?? 0,
+      [winnerSeat]: (room.current_tricks[winnerSeat] ?? 0) + 1,
+    },
+    virtual_state: {
+      ...vs,
+      hands: nextHands,
+      currentTrick: nextTrick,
+      spadesBroken: nextBroken,
+      spadesJustBroken: justBroke,
+      trickComplete: true,
+      trickWinnerSeat: winnerSeat,
+      turnSeat: winnerSeat,
+    },
+  };
+}
