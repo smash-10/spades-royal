@@ -14,7 +14,7 @@ import type {
 } from '../types/spades';
 
 export const DEFAULT_RULES: RoomRules = {
-  targetScore: 500,
+  targetScore: 250,
   bagPenaltyThreshold: 10,
   bagPenaltyPoints: -100,
   nilPoints: 100,

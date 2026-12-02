@@ -1171,14 +1171,14 @@ export function TableView({
           onClick={() => handleSeatClick(seatIdx)}
         >
           <span className="empty-seat-medallion">
-            <UserPlus size={18} />
+            <UserPlus size={20} />
           </span>
-          <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--ivory)' }}>Take Seat</div>
-          <div style={{ fontSize: '0.68rem', color: 'var(--gold-bright)', opacity: 0.88 }}>
+          <div className="empty-seat-title">Take Seat</div>
+          <div className="empty-seat-team">
             {room.mode === 'partners'
               ? team === 'A'
-                ? 'Gold Team (N/S)'
-                : 'Ivory Team (E/W)'
+                ? 'N/S Team'
+                : 'E/W Team'
               : SEAT_LABELS[seatIdx]}
           </div>
         </button>

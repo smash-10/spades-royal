@@ -500,9 +500,7 @@ export function App() {
                 <form className="panel-card" onSubmit={handleCreateRoom}>
                   <div className="panel-header">
                     <h2>New Table</h2>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      QR + code ready
-                    </span>
+                    <span className="panel-sub-tag">QR + code ready</span>
                   </div>
 
                   <span className="field-label">How Are You Playing?</span>
@@ -575,26 +573,14 @@ export function App() {
                     className="house-rules-toggle"
                     onClick={() => setShowHouseRules((v) => !v)}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      <SlidersHorizontal size={15} color="var(--gold-bright)" />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <SlidersHorizontal size={18} color="var(--gold-bright)" />
                       <div style={{ textAlign: 'left', minWidth: 0 }}>
-                        <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--ivory)' }}>
-                          House Rules &amp; Night
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '0.74rem',
-                            color: 'var(--text-muted)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {rulesSummary}
-                        </div>
+                        <div className="hr-toggle-title">House Rules &amp; Night</div>
+                        <div className="hr-toggle-summary">{rulesSummary}</div>
                       </div>
                     </div>
-                    {showHouseRules ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    {showHouseRules ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                   </button>
 
                   {showHouseRules && (
@@ -741,15 +727,13 @@ export function App() {
 
                 {/* Active Tables Card */}
                 <div className="panel-card">
-                  <div className="panel-header" style={{ marginBottom: 10 }}>
+                  <div className="panel-header" style={{ marginBottom: 12 }}>
                     <h2>Live Tables</h2>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {liveRooms.length} open
-                    </span>
+                    <span className="panel-sub-tag">{liveRooms.length} open</span>
                   </div>
 
                   {liveRooms.length === 0 ? (
-                    <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', padding: '10px 0' }}>
+                    <div style={{ fontSize: '1rem', color: 'var(--text-secondary)', padding: '10px 0' }}>
                       No active tables yet. Start one and deal the first hand!
                     </div>
                   ) : (
@@ -764,14 +748,14 @@ export function App() {
                             onClick={() => handleOpenRoom(r.code)}
                           >
                             <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                                 <span className="room-code-chip">{r.code}</span>
-                                <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>
+                                <span className="room-item-title">
                                   {r.rules.tableType === 'virtual' ? '♠ Virtual' : 'Real Cards'} ·{' '}
                                   {r.mode === 'partners' ? '2v2' : 'Solo'}
                                 </span>
                               </div>
-                              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: 4 }}>
+                              <div className="room-item-meta">
                                 {r.status === 'lobby'
                                   ? `${seated}/4 seated`
                                   : `Round ${r.current_round} · To ${r.rules.targetScore}`}
