@@ -4581,3 +4581,175 @@ button:disabled {
     top: 38%;
   }
 }
+
+/* ==========================================
+   CLEAR TEAM ROSTER LABELS ON ALL SCOREBOARDS
+   ========================================== */
+
+/* On-Table Score & Bags Plaque team names */
+.sp-fsb-team {
+  align-items: center;
+  gap: 4px;
+}
+
+.sp-fsb-names {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  max-width: 145px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-fsb-team.mine .sp-fsb-names {
+  color: #ff9aab;
+}
+
+.sp-fsb-team.opp .sp-fsb-names {
+  color: #9ad4ff;
+}
+
+.sp-fsb-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Landscape inline scoreboard team names */
+.lis-names {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ivory-muted);
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Standard scoreboard marquee teammate mini-avatars */
+.team-mini-avatars {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.team-mini-avatars .avatar-badge-outer + .avatar-badge-outer {
+  margin-left: -6px;
+}
+
+.team-names-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ivory);
+  font-weight: 800;
+}
+
+/* Scorecard Modal Team Roster Banner */
+.sc-teams-banner {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 520px) {
+  .sc-teams-banner {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sc-team-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1.5px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sc-team-card.team-a {
+  border-top: 3.5px solid var(--team-a);
+}
+
+.sc-team-card.team-b {
+  border-top: 3.5px solid #7ac8ff;
+}
+
+.sc-team-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sc-team-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.sc-team-score {
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: var(--ivory);
+  line-height: 1;
+}
+
+.sc-team-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sc-player-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--ivory);
+}
+
+.sc-team-bags {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.scorecard-table th.sc-col-a {
+  color: var(--team-a);
+  border-bottom: 2px solid var(--team-a);
+}
+
+.scorecard-table th.sc-col-b {
+  color: #8fd2ff;
+  border-bottom: 2px solid #7ac8ff;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .sp-fsb-names {
+    font-size: 0.74rem;
+    max-width: 126px;
+  }
+
+  .sp-fsb-row {
+    gap: 5px;
+  }
+
+  .lis-names {
+    max-width: 84px;
+    font-size: 0.74rem;
+  }
+}

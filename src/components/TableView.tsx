@@ -837,7 +837,7 @@ export function TableView({
               </span>
             </div>
 
-            {/* Larger, Lower On-Table Score & Bags Plaque (high visibility on the green felt!) */}
+            {/* Larger, Lower On-Table Score & Bags Plaque with explicit team player names */}
             <button
               type="button"
               className="sp-felt-score-bags tabular"
@@ -847,33 +847,51 @@ export function TableView({
               {room.mode === 'partners' ? (
                 <>
                   <div className="sp-fsb-team mine">
-                    <span className="sp-fsb-pts">{scores[myTeamKey] ?? 0}</span>
-                    <span
-                      className={`sp-fsb-bags ${
-                        room.rules.bagPenaltyThreshold > 0 &&
-                        (bags[myTeamKey] ?? 0) >= room.rules.bagPenaltyThreshold - 2
-                          ? 'warn'
-                          : ''
-                      }`}
-                    >
-                      💰 {bags[myTeamKey] ?? 0}
-                      {room.rules.bagPenaltyThreshold > 0 ? `/${room.rules.bagPenaltyThreshold}` : ''}
+                    <span className="sp-fsb-names">
+                      {(() => {
+                        const sA = myTeamKey === 'A' ? [room.seats[0], room.seats[2]] : [room.seats[1], room.seats[3]];
+                        const names = sA.map((s) => s?.name?.split(' ')[0]).filter(Boolean);
+                        return names.length === 2 ? `${names[0]} & ${names[1]}` : room.team_names[myTeamKey];
+                      })()}
                     </span>
+                    <div className="sp-fsb-row">
+                      <span className="sp-fsb-pts">{scores[myTeamKey] ?? 0}</span>
+                      <span
+                        className={`sp-fsb-bags ${
+                          room.rules.bagPenaltyThreshold > 0 &&
+                          (bags[myTeamKey] ?? 0) >= room.rules.bagPenaltyThreshold - 2
+                            ? 'warn'
+                            : ''
+                        }`}
+                      >
+                        💰 {bags[myTeamKey] ?? 0}
+                        {room.rules.bagPenaltyThreshold > 0 ? `/${room.rules.bagPenaltyThreshold}` : ''}
+                      </span>
+                    </div>
                   </div>
                   <div className="sp-fsb-divider" />
                   <div className="sp-fsb-team opp">
-                    <span className="sp-fsb-pts">{scores[oppTeamKey] ?? 0}</span>
-                    <span
-                      className={`sp-fsb-bags ${
-                        room.rules.bagPenaltyThreshold > 0 &&
-                        (bags[oppTeamKey] ?? 0) >= room.rules.bagPenaltyThreshold - 2
-                          ? 'warn'
-                          : ''
-                      }`}
-                    >
-                      💰 {bags[oppTeamKey] ?? 0}
-                      {room.rules.bagPenaltyThreshold > 0 ? `/${room.rules.bagPenaltyThreshold}` : ''}
+                    <span className="sp-fsb-names">
+                      {(() => {
+                        const sB = oppTeamKey === 'A' ? [room.seats[0], room.seats[2]] : [room.seats[1], room.seats[3]];
+                        const names = sB.map((s) => s?.name?.split(' ')[0]).filter(Boolean);
+                        return names.length === 2 ? `${names[0]} & ${names[1]}` : room.team_names[oppTeamKey];
+                      })()}
                     </span>
+                    <div className="sp-fsb-row">
+                      <span className="sp-fsb-pts">{scores[oppTeamKey] ?? 0}</span>
+                      <span
+                        className={`sp-fsb-bags ${
+                          room.rules.bagPenaltyThreshold > 0 &&
+                          (bags[oppTeamKey] ?? 0) >= room.rules.bagPenaltyThreshold - 2
+                            ? 'warn'
+                            : ''
+                        }`}
+                      >
+                        💰 {bags[oppTeamKey] ?? 0}
+                        {room.rules.bagPenaltyThreshold > 0 ? `/${room.rules.bagPenaltyThreshold}` : ''}
+                      </span>
+                    </div>
                   </div>
                 </>
               ) : (
@@ -1233,12 +1251,22 @@ export function TableView({
             <>
               <span className="lis-team gold">
                 <span className="team-gem gold" />
+                <span className="lis-names">
+                  {[room.seats[0]?.name?.split(' ')[0], room.seats[2]?.name?.split(' ')[0]]
+                    .filter(Boolean)
+                    .join(' & ') || 'Team A'}
+                </span>
                 <span className="lis-score">{scores.A ?? 0}</span>
                 <span className="lis-bags">{bags.A ?? 0}b</span>
               </span>
               <span className="lis-sep">vs</span>
               <span className="lis-team ivory">
                 <span className="team-gem ivory" />
+                <span className="lis-names">
+                  {[room.seats[1]?.name?.split(' ')[0], room.seats[3]?.name?.split(' ')[0]]
+                    .filter(Boolean)
+                    .join(' & ') || 'Team B'}
+                </span>
                 <span className="lis-score">{scores.B ?? 0}</span>
                 <span className="lis-bags">{bags.B ?? 0}b</span>
               </span>
@@ -1310,6 +1338,10 @@ export function TableView({
             const bagWarn =
               room.rules.bagPenaltyThreshold > 0 &&
               teamBags >= room.rules.bagPenaltyThreshold - 2;
+            const teamSeats =
+              teamKey === 'A'
+                ? [room.seats[0], room.seats[2]].filter(Boolean)
+                : [room.seats[1], room.seats[3]].filter(Boolean);
 
             return (
               <div
@@ -1318,15 +1350,19 @@ export function TableView({
               >
                 <div className="score-plaque-top">
                   <span className="score-plaque-name">
-                    <span className={`team-gem ${teamKey === 'A' ? 'gold' : 'ivory'}`} />
-                    {room.team_names[teamKey]}
+                    <span className="team-mini-avatars">
+                      {teamSeats.map((s) => (
+                        <AvatarBadge key={s!.profileId} avatarId={s!.avatar} size="xs" />
+                      ))}
+                    </span>
+                    <span className="team-names-text">{room.team_names[teamKey]}</span>
                   </span>
                   <span className="score-plaque-value">{score}</span>
                 </div>
                 <div className="score-plaque-meta">
-                  <span>Goal {room.rules.targetScore}</span>
+                  <span>{teamKey === 'A' ? 'N / S Team' : 'E / W Team'} · Goal {room.rules.targetScore}</span>
                   <span className={`bags-pill ${bagWarn ? 'warn' : ''}`}>
-                    {teamBags}
+                    💰 {teamBags}
                     {room.rules.bagPenaltyThreshold > 0 ? `/${room.rules.bagPenaltyThreshold}` : ''}{' '}
                     bags
                   </span>
