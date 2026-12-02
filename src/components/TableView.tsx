@@ -8,6 +8,7 @@ import {
   Crown,
   Dices,
   Eye,
+  Flag,
   History,
   Maximize2,
   MessageCircle,
@@ -41,6 +42,7 @@ import {
 } from '../lib/sounds';
 import {
   canBidBlindNil,
+  evaluateEarlyWinner,
   formatBidLabel,
   getActiveBidderSeat,
   getBidOrder,
@@ -59,6 +61,7 @@ import {
   claimSeat,
   collectCompletedTrick,
   createRematch,
+  endGameEarly,
   fillEmptySeatsWithBots,
   fillSamplePlayers,
   playVirtualCard,
@@ -199,6 +202,7 @@ export function TableView({
   const [showScorecard, setShowScorecard] = useState(false);
   const [showLastTrick, setShowLastTrick] = useState(false);
   const [showQuickChat, setShowQuickChat] = useState(false);
+  const [showEndEarlyConfirm, setShowEndEarlyConfirm] = useState(false);
   const [activeChatMsg, setActiveChatMsg] = useState<TableQuickMessage | null>(null);
   const [pendingNilConfirm, setPendingNilConfirm] = useState<{
     seatIndex: SeatIndex;
@@ -683,7 +687,6 @@ export function TableView({
   const handleSendQuickMessage = (text: string, emoji: string, isEmojiOnly = false) => {
     setShowQuickChat(false);
     const seatIdx = mySeatIndex ?? 0;
-    // Show immediately on sender's screen too for zero perceived latency
     sendTableMessage({
       roomCode: room.code,
       seatIndex: seatIdx,
@@ -692,6 +695,85 @@ export function TableView({
       emoji,
       isEmojiOnly,
     }).catch(() => {});
+  };
+
+  const canEndGameEarly = isHost && room.status !== 'lobby' && room.status !== 'finished';
+
+  const renderEndEarlyModal = () => {
+    if (!showEndEarlyConfirm) return null;
+    const previewWinner = evaluateEarlyWinner(room, scores);
+    const isTie = previewWinner.key === 'TIE';
+
+    return (
+      <div className="modal-backdrop" onClick={() => setShowEndEarlyConfirm(false)}>
+        <div
+          className="modal-card"
+          style={{ maxWidth: 420, textAlign: 'center' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="modal-header" style={{ justifyContent: 'center', marginBottom: 10 }}>
+            <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Flag size={18} /> End Game Early?
+            </h2>
+          </div>
+
+          <div
+            className="tabular"
+            style={{
+              padding: '10px 12px',
+              borderRadius: 12,
+              background: 'rgba(0,0,0,0.32)',
+              border: '1px solid var(--border-subtle)',
+              marginBottom: 14,
+              fontSize: '0.9rem',
+              fontWeight: 700,
+              color: 'var(--ivory)',
+            }}
+          >
+            {room.mode === 'partners'
+              ? `${room.team_names.A}: ${scores.A ?? 0}  vs  ${room.team_names.B}: ${scores.B ?? 0}`
+              : [0, 1, 2, 3]
+                  .map((s) => `${room.seats[s]?.name ?? 'P'}: ${scores[String(s)] ?? 0}`)
+                  .join(' · ')}
+          </div>
+
+          <p style={{ margin: '0 0 18px', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            {isTie ? (
+              <>
+                Scores are currently <strong style={{ color: 'var(--warning)' }}>tied</strong>. Ending now will save this as a{' '}
+                <strong>Tie Game</strong> (no wins or losses recorded).
+              </>
+            ) : (
+              <>
+                <strong style={{ color: 'var(--gold-light)' }}>{previewWinner.label}</strong> will win with the current score, and this game{' '}
+                <strong>will count toward Career Stats &amp; Tonight&apos;s Session</strong>.
+              </>
+            )}
+          </p>
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-surface btn-full"
+              onClick={() => setShowEndEarlyConfirm(false)}
+            >
+              Keep Playing
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger btn-full"
+              disabled={busy}
+              onClick={() => {
+                setShowEndEarlyConfirm(false);
+                runAction(() => endGameEarly(room.code));
+              }}
+            >
+              End &amp; Save Stats
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   // ==========================================
@@ -1007,6 +1089,7 @@ export function TableView({
           </div>
         </div>
 
+        {renderEndEarlyModal()}
         {showQuickChat && (
           <QuickChatPicker
             onSendMessage={handleSendQuickMessage}
@@ -1014,7 +1097,14 @@ export function TableView({
           />
         )}
         {showQr && <QrInviteModal roomCode={room.code} onClose={() => setShowQr(false)} />}
-        {showScorecard && <ScorecardModal room={room} onClose={() => setShowScorecard(false)} />}
+        {showScorecard && (
+          <ScorecardModal
+            room={room}
+            canEndEarly={canEndGameEarly}
+            onRequestEndEarly={() => setShowEndEarlyConfirm(true)}
+            onClose={() => setShowScorecard(false)}
+          />
+        )}
 
         {showLastTrick && vs.lastTrick && (
           <div className="modal-backdrop" onClick={() => setShowLastTrick(false)}>
@@ -1632,7 +1722,7 @@ export function TableView({
                   className="center-headline"
                   style={{ color: 'var(--gold-bright)', fontSize: '1.25rem' }}
                 >
-                  {room.winner.label} Wins!
+                  {room.winner.key === 'TIE' ? 'Tie Game!' : `${room.winner.label} Wins!`}
                 </div>
                 <div className="center-sub tabular">
                   {room.mode === 'partners'
@@ -2077,6 +2167,16 @@ export function TableView({
                   <RotateCcw size={13} /> {isVirtual ? 'Redeal Last Round' : 'Undo Last Round'}
                 </button>
               )}
+              {canEndGameEarly && (
+                <button
+                  type="button"
+                  className="btn btn-surface btn-sm"
+                  disabled={busy}
+                  onClick={() => setShowEndEarlyConfirm(true)}
+                >
+                  <Flag size={13} /> End Early
+                </button>
+              )}
               {!isVirtual && room.status === 'playing' && (
                 <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                   (Tap any seat to edit bid)
@@ -2104,6 +2204,8 @@ export function TableView({
           )}
         </div>
       )}
+
+      {renderEndEarlyModal()}
 
       {pendingNilConfirm && (
         <div className="modal-backdrop" onClick={() => setPendingNilConfirm(null)}>
@@ -2180,7 +2282,14 @@ export function TableView({
         />
       )}
       {showQr && <QrInviteModal roomCode={room.code} onClose={() => setShowQr(false)} />}
-      {showScorecard && <ScorecardModal room={room} onClose={() => setShowScorecard(false)} />}
+      {showScorecard && (
+        <ScorecardModal
+          room={room}
+          canEndEarly={canEndGameEarly}
+          onRequestEndEarly={() => setShowEndEarlyConfirm(true)}
+          onClose={() => setShowScorecard(false)}
+        />
+      )}
     </div>
   );
 }

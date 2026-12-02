@@ -84,6 +84,7 @@ export function computeCareerStats(
     Boolean(seat.isBot || seat.profileId.startsWith('bot-'));
 
   for (const room of rooms) {
+    const isTie = room.winner?.key === 'TIE';
     const winnerIds = new Set(room.winner?.winnerProfileIds ?? []);
 
     for (let i = 0; i < 4; i++) {
@@ -92,15 +93,17 @@ export function computeCareerStats(
       if (!seat || isBotSeat(seat)) continue;
 
       const s = ensurePlayer(seat.profileId, seat.name, seat.avatar);
-      const didWin = winnerIds.has(seat.profileId);
+      const didWin = !isTie && winnerIds.has(seat.profileId);
 
       s.gamesPlayed += 1;
-      if (didWin) {
-        s.wins += 1;
-        s.currentStreak = s.currentStreak >= 0 ? s.currentStreak + 1 : 1;
-      } else {
-        s.losses += 1;
-        s.currentStreak = s.currentStreak <= 0 ? s.currentStreak - 1 : -1;
+      if (!isTie) {
+        if (didWin) {
+          s.wins += 1;
+          s.currentStreak = s.currentStreak >= 0 ? s.currentStreak + 1 : 1;
+        } else {
+          s.losses += 1;
+          s.currentStreak = s.currentStreak <= 0 ? s.currentStreak - 1 : -1;
+        }
       }
 
       if (room.mode === 'partners') {

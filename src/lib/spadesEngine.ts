@@ -469,6 +469,47 @@ export function evaluateWinner(room: Room, cumulativeScores: ScoreMap): WinnerIn
   };
 }
 
+export function evaluateEarlyWinner(room: Room, cumulativeScores: ScoreMap): WinnerInfo {
+  const entries = Object.entries(cumulativeScores).sort((a, b) => b[1] - a[1]);
+  const [topKey, topScore] = entries[0] ?? ['A', 0];
+  const [, secondScore] = entries[1] ?? ['B', 0];
+
+  if (topScore === secondScore) {
+    return {
+      type: room.mode === 'partners' ? 'team' : 'player',
+      key: 'TIE',
+      label: 'Tie Game',
+      winnerProfileIds: [],
+      finalScores: { ...cumulativeScores },
+    };
+  }
+
+  if (room.mode === 'partners') {
+    const teamKey = topKey as TeamKey;
+    const seatIndices: SeatIndex[] = teamKey === 'A' ? [0, 2] : [1, 3];
+    const winnerProfileIds = seatIndices
+      .map((s) => room.seats[s]?.profileId)
+      .filter((id): id is string => Boolean(id));
+    return {
+      type: 'team',
+      key: teamKey,
+      label: room.team_names[teamKey],
+      winnerProfileIds,
+      finalScores: { ...cumulativeScores },
+    };
+  }
+
+  const seatIdx = Number(topKey) as SeatIndex;
+  const player = room.seats[seatIdx];
+  return {
+    type: 'player',
+    key: topKey,
+    label: player?.name ?? SEAT_LABELS[seatIdx],
+    winnerProfileIds: player ? [player.profileId] : [],
+    finalScores: { ...cumulativeScores },
+  };
+}
+
 export function deriveTeamNames(seats: (SeatPlayer | null)[]): { A: string; B: string } {
   const s0 = seats[0]?.name;
   const s2 = seats[2]?.name;

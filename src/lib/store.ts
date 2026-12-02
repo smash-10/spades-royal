@@ -14,8 +14,10 @@ import { hashPin } from './avatars';
 import {
   createRematchSeats,
   deriveTeamNames,
+  evaluateEarlyWinner,
   getActiveBidderSeat,
   getLastPlacedBidSeat,
+  getLatestScores,
   getTotalTricksEntered,
   scoreRound,
 } from './spadesEngine';
@@ -1000,6 +1002,29 @@ export async function createRematch(
     [newRoom, ...rooms.map((r) => (r.id === prevRoom.id ? updatedPrev : r))]
   );
   return newRoom;
+}
+
+export async function endGameEarly(roomCode: string): Promise<Room> {
+  const room = await getRoomByCode(roomCode);
+  if (!room) throw new Error('Room not found.');
+  if (room.status === 'lobby') {
+    throw new Error('Cannot end a game before it has started.');
+  }
+  if (room.status === 'finished') {
+    return room;
+  }
+
+  const currentScores = getLatestScores(room.mode, room.rounds);
+  const winner = evaluateEarlyWinner(room, currentScores);
+
+  return saveRoom({
+    ...room,
+    status: 'finished',
+    winner,
+    current_bids: {},
+    current_tricks: {},
+    virtual_state: null,
+  });
 }
 
 export async function sendTableMessage(params: {

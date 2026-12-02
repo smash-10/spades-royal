@@ -1,14 +1,21 @@
-import { X } from 'lucide-react';
+import { Flag, X } from 'lucide-react';
 import { formatBidLabel, getLatestBags, getLatestScores, SEAT_LABELS } from '../lib/spadesEngine';
 import type { Room, SeatIndex } from '../types/spades';
 import { AvatarBadge } from './AvatarBadge';
 
 interface ScorecardModalProps {
   room: Room;
+  canEndEarly?: boolean;
+  onRequestEndEarly?: () => void;
   onClose: () => void;
 }
 
-export function ScorecardModal({ room, onClose }: ScorecardModalProps) {
+export function ScorecardModal({
+  room,
+  canEndEarly,
+  onRequestEndEarly,
+  onClose,
+}: ScorecardModalProps) {
   const isPartners = room.mode === 'partners';
   const latestScores = getLatestScores(room.mode, room.rounds);
   const latestBags = getLatestBags(room.mode, room.rounds);
@@ -174,6 +181,35 @@ export function ScorecardModal({ room, onClose }: ScorecardModalProps) {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {canEndEarly && onRequestEndEarly && (
+          <div
+            style={{
+              marginTop: 18,
+              paddingTop: 14,
+              borderTop: '1px solid rgba(255,255,255,0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              Wrapping up early? Finalize with current scores &amp; count on stats.
+            </span>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={() => {
+                onClose();
+                onRequestEndEarly();
+              }}
+            >
+              <Flag size={14} /> End Game Early
+            </button>
           </div>
         )}
       </div>
